@@ -62,12 +62,13 @@ export const AnimatedModal = ({
   useFocusTrap(cardRef, !disableFocusTrap, initialFocusRef);
 
   useEffect(() => {
+    if (preventClose || disableFocusTrap) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !preventClose) requestClose();
+      if (e.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [requestClose, preventClose]);
+  }, [requestClose, preventClose, disableFocusTrap]);
 
   return (
     <div className={`fixed inset-0 ${overlayClass}`}>

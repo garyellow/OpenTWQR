@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { InfoTip } from '../ui/InfoTip';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 

@@ -4,7 +4,8 @@ import { AnimatedModal } from '../ui/AnimatedModal';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { useThemeStore } from '../../stores/useThemeStore';
-import { useAuthStore } from '../../stores/useAuthStore';
+import { useAuthStore, clearLastActiveTimestamp } from '../../stores/useAuthStore';
+import { useBanksStore } from '../../stores/useBanksStore';
 import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useUrlSchemeStore } from '../../stores/useUrlSchemeStore';
 import { haptic } from '../../utils/haptics';
@@ -17,24 +18,28 @@ export const DangerSection = () => {
   const t = useLocaleStore((s) => s.t);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  const handleReset = useCallback(() => {
+  const handleReset = useCallback(async () => {
     haptic();
 
-    // Clear all Zustand stores (IDB + localStorage)
-    // These trigger persist middleware to remove their storage keys
-    useAppStore.persist.clearStorage();
-    useThemeStore.persist.clearStorage();
-    useLocaleStore.persist.clearStorage();
-    useAuthStore.persist.clearStorage();
-    useQRSettingsStore.persist.clearStorage();
-    useUrlSchemeStore.persist.clearStorage();
+    // Await all Zustand store clears (IndexedDB operations are async)
+    // so the browser does not reload before deletion completes.
+    await Promise.allSettled([
+      useAppStore.persist.clearStorage(),
+      useThemeStore.persist.clearStorage(),
+      useLocaleStore.persist.clearStorage(),
+      useAuthStore.persist.clearStorage(),
+      useBanksStore.persist.clearStorage(),
+      useQRSettingsStore.persist.clearStorage(),
+      useUrlSchemeStore.persist.clearStorage(),
+      clearLastActiveTimestamp(),
+    ]);
 
-    // Also clear any standalone localStorage keys
+    // Also clear standalone & legacy localStorage keys
     try {
       localStorage.removeItem('opentwqr-onboarding-done');
+      localStorage.removeItem('opentwqr-install-dismissed');
       localStorage.removeItem('opentwqr-last-backup');
       localStorage.removeItem('opentwqr-backup-reminder-snoozed');
-      localStorage.removeItem('opentwqr-install-dismissed');
     } catch { /* noop */ }
 
     // Reload the page to reinitialize everything
@@ -46,7 +51,7 @@ export const DangerSection = () => {
       <h2 className="text-xs font-semibold text-red-500 dark:text-red-400 uppercase tracking-wider px-1 mb-3">
         {t.danger.sectionTitle}
       </h2>
-      <div className="rounded-2xl bg-white dark:bg-zinc-900/50 border border-red-200/50 dark:border-red-800/30 shadow-xs overflow-hidden">
+      <div className="app-surface border-red-200/60 dark:border-red-800/40 shadow-xs overflow-hidden">
         <button
           type="button"
           onClick={() => setShowConfirm(true)}

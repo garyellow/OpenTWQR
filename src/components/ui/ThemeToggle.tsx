@@ -12,7 +12,8 @@ const ICONS: Record<ThemeMode, typeof Sun> = {
 };
 
 export const ThemeToggle = () => {
-  const { mode, setMode } = useThemeStore();
+  const mode = useThemeStore((s) => s.mode);
+  const setMode = useThemeStore((s) => s.setMode);
   const t = useLocaleStore((s) => s.t);
 
   const labels: Record<ThemeMode, string> = {

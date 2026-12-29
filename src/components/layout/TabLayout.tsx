@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import { BottomNav } from './BottomNav';
 import { useAppStore } from '../../stores/useAppStore';
 

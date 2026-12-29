@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { idbStorage } from './idbStorage';
-import { get, set } from 'idb-keyval';
+import { del, get, set } from 'idb-keyval';
 
 /** IndexedDB key for the last-active heartbeat timestamp. */
 const LAST_ACTIVE_KEY = 'opentwqr-last-active-ts';
@@ -40,6 +40,15 @@ export const LOCK_TIMEOUT_OPTIONS = [
 /** Write the current timestamp to IndexedDB. Fire-and-forget. */
 export const writeLastActiveTimestamp = (): void => {
   set(LAST_ACTIVE_KEY, Date.now()).catch(() => {});
+};
+
+/** Remove the persisted last-active timestamp from IndexedDB. */
+export const clearLastActiveTimestamp = async (): Promise<void> => {
+  try {
+    await del(LAST_ACTIVE_KEY);
+  } catch {
+    /* noop */
+  }
 };
 
 /**

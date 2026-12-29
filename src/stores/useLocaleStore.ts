@@ -2,14 +2,25 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { safeLocalStorage } from '../utils/safeStorage';
 import zhTW from '../locales/zh-TW';
-import enUS from '../locales/en-US';
 import type { Translations } from '../locales/zh-TW';
 
 export type Locale = 'zh-TW' | 'en-US';
 
-const LOCALE_MAP: Record<Locale, Translations> = {
+const loadedLocales: Partial<Record<Locale, Translations>> = {
   'zh-TW': zhTW,
-  'en-US': enUS,
+};
+
+const loadTranslations = async (locale: Locale): Promise<Translations> => {
+  const cached = loadedLocales[locale];
+  if (cached) return cached;
+
+  if (locale === 'en-US') {
+    const mod = await import('../locales/en-US');
+    loadedLocales['en-US'] = mod.default;
+    return mod.default;
+  }
+
+  return zhTW;
 };
 
 /**
@@ -54,24 +65,55 @@ const applyDocumentLocale = (locale: Locale) => {
   document.documentElement.lang = locale;
 };
 
+let localeRequestSeq = 0;
+
+const applyLocaleAsync = (userLocale: Locale | null, resolved: Locale) => {
+  const reqId = ++localeRequestSeq;
+  const cached = loadedLocales[resolved];
+
+  if (cached) {
+    useLocaleStore.setState({ userLocale, locale: resolved, t: cached });
+    applyDocumentLocale(resolved);
+    return;
+  }
+
+  useLocaleStore.setState({ userLocale, locale: resolved });
+  applyDocumentLocale(resolved);
+
+  loadTranslations(resolved).then((translations) => {
+    if (reqId !== localeRequestSeq) return;
+    useLocaleStore.setState({ t: translations });
+  });
+};
+
+/**
+ * Preload the active locale bundle before mounting React so non-default
+ * locales (e.g. en-US) render without any language flash while staying
+ * code-split out of the default zh-TW initial bundle.
+ */
+export const initLocale = async (): Promise<void> => {
+  const resolved = resolveLocale(useLocaleStore.getState().userLocale);
+  const translations = await loadTranslations(resolved);
+  useLocaleStore.setState({ locale: resolved, t: translations });
+  applyDocumentLocale(resolved);
+};
+
 export const useLocaleStore = create<LocaleState>()(
   persist(
-    (set, get) => {
+    (_set, get) => {
       const initial = resolveLocale(null);
       return {
         userLocale: null,
         locale: initial,
-        t: LOCALE_MAP[initial],
+        t: loadedLocales[initial] ?? zhTW,
         setLocale: (locale) => {
           const resolved = resolveLocale(locale);
-          set({ userLocale: locale, locale: resolved, t: LOCALE_MAP[resolved] });
-          applyDocumentLocale(resolved);
+          applyLocaleAsync(locale, resolved);
         },
         toggle: () => {
           const current = get().locale;
           const next: Locale = current === 'zh-TW' ? 'en-US' : 'zh-TW';
-          set({ userLocale: next, locale: next, t: LOCALE_MAP[next] });
-          applyDocumentLocale(next);
+          applyLocaleAsync(next, next);
         },
       };
     },
@@ -84,8 +126,17 @@ export const useLocaleStore = create<LocaleState>()(
       onRehydrateStorage: () => (state) => {
         if (state) {
           const resolved = resolveLocale(state.userLocale);
+          const cached = loadedLocales[resolved];
           state.locale = resolved;
-          state.t = LOCALE_MAP[resolved];
+          if (cached) {
+            state.t = cached;
+          } else {
+            loadTranslations(resolved).then((translations) => {
+              if (useLocaleStore.getState().locale === resolved) {
+                useLocaleStore.setState({ t: translations });
+              }
+            });
+          }
           applyDocumentLocale(resolved);
         }
       },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, useMemo, useLayoutEffect } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useDelayedClose } from '../../hooks/useDelayedClose';
@@ -18,161 +18,14 @@ import { LinkSettingsDialog } from '../share/LinkSettingsDialog';
 import { AccountSelectorCard } from '../accounts/AccountSelectorCard';
 import { AccountPickerSheet } from '../accounts/AccountPickerSheet';
 import type { ShareData, ExpiryOption } from '../../types';
-import { QR_CENTER_IMAGE_VERTICAL } from '../../utils/qrLabel';
-import { StyledQRCode, type StyledQRCodeHandle, type StyledQRCodeCenterImage } from './StyledQRCode';
+import { StyledQRCode, type StyledQRCodeHandle } from './StyledQRCode';
 import { formatBankCaption } from '../../utils/accountPresentation';
+import { useBankIconCache } from './useBankIconCache';
+import { useQRCarousel, type QRDisplayCard, type QRRenderSlide } from './useQRCarousel';
+
+export type { QRDisplayCard };
 
 const SINGLE_SLOT_ID = 'slot-single' as const;
-
-interface LoadedBankIcon {
-  url: string;
-  width: number;
-  height: number;
-  dataUri: string;
-}
-
-type BankIconCache = Record<string, LoadedBankIcon | null>;
-
-/** Data for a renderable QR card in the carousel. */
-export interface QRDisplayCard {
-  id: string;
-  label?: string;
-  value: string;
-  bankName?: string;
-  bankCode?: string;
-  accountNumber?: string;
-  bankIconUrl?: string;
-  shareData?: ShareData;
-}
-
-interface QRRenderSlide {
-  renderKey: string;
-  card: QRDisplayCard;
-  logicalIndex: number;
-}
-
-const SCROLL_SETTLE_DELAY_MS = 160;
-
-function clampIndex(index: number, length: number) {
-  if (length <= 0) return 0;
-  return Math.min(length - 1, Math.max(0, index));
-}
-
-function findCardIndex(cards: QRDisplayCard[], cardId?: string) {
-  if (cards.length === 0) return 0;
-  if (!cardId) return 0;
-  const found = cards.findIndex((card) => card.id === cardId);
-  return found >= 0 ? found : 0;
-}
-
-function fitBankIconSize(naturalWidth: number, naturalHeight: number) {
-  const MAX_W = 56;
-  const MAX_H = 36;
-  const ratio = naturalWidth / naturalHeight;
-
-  let width = MAX_W;
-  let height = width / ratio;
-
-  if (height > MAX_H) {
-    height = MAX_H;
-    width = height * ratio;
-  }
-
-  return {
-    width: Math.round(width),
-    height: Math.round(height),
-  };
-}
-
-function blobToDataUri(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-        return;
-      }
-      reject(new Error('Failed to convert blob to data URI'));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error('Failed to read blob'));
-    reader.readAsDataURL(blob);
-  });
-}
-
-function loadImageDimensions(src: string) {
-  return new Promise<{ width: number; height: number }>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      resolve({ width: image.naturalWidth, height: image.naturalHeight });
-    };
-    image.onerror = () => reject(new Error('Failed to load image'));
-    image.src = src;
-  });
-}
-
-async function loadBankIcon(url: string): Promise<LoadedBankIcon | null> {
-  const response = await fetch(url, { referrerPolicy: 'no-referrer' });
-  if (!response.ok) throw new Error(`Failed to fetch bank icon: ${response.status}`);
-
-  const blob = await response.blob();
-  const dataUri = await blobToDataUri(blob);
-  const { width: naturalWidth, height: naturalHeight } = await loadImageDimensions(dataUri);
-  const { width, height } = fitBankIconSize(naturalWidth, naturalHeight);
-
-  return { url, width, height, dataUri };
-}
-
-function prefersReducedMotion() {
-  if (typeof window === 'undefined') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function buildRenderSlides(cards: QRDisplayCard[]): QRRenderSlide[] {
-  if (cards.length <= 1) {
-    return cards.map((card, logicalIndex) => ({
-      renderKey: `real-${card.id}`,
-      card,
-      logicalIndex,
-    }));
-  }
-
-  const lastLogicalIndex = cards.length - 1;
-
-  return [
-    {
-      renderKey: `clone-head-${cards[lastLogicalIndex].id}`,
-      card: cards[lastLogicalIndex],
-      logicalIndex: lastLogicalIndex,
-    },
-    ...cards.map((card, logicalIndex) => ({
-      renderKey: `real-${card.id}`,
-      card,
-      logicalIndex,
-    })),
-    {
-      renderKey: `clone-tail-${cards[0].id}`,
-      card: cards[0],
-      logicalIndex: 0,
-    },
-  ];
-}
-
-function getNearestRenderIndex(scrollLeft: number, viewportWidth: number, renderSlideCount: number) {
-  if (renderSlideCount <= 1 || viewportWidth <= 0) return 0;
-  return clampIndex(Math.round(scrollLeft / viewportWidth), renderSlideCount);
-}
-
-function getRealRenderIndex(logicalIndex: number, logicalCount: number) {
-  if (logicalCount <= 1) return 0;
-  return clampIndex(logicalIndex, logicalCount) + 1;
-}
-
-function getLoopedRenderIndex(rawRenderIndex: number, logicalCount: number) {
-  if (logicalCount <= 1) return 0;
-  if (rawRenderIndex === 0) return logicalCount;
-  if (rawRenderIndex === logicalCount + 1) return 1;
-  return clampIndex(rawRenderIndex, logicalCount + 2);
-}
 
 interface QRDisplayProps {
   value: string;
@@ -206,7 +59,26 @@ interface QRDisplayProps {
   onManageAccounts?: () => void;
 }
 
-export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, note, shareData, onClose, isSharedView = false, bankIconUrl, transferAppUrl, onRescan, title, hideClose = false, cards, activeCardId, onActiveCardChange, onManageAccounts }: QRDisplayProps) => {
+export const QRDisplay = ({
+  value,
+  amount,
+  bankName,
+  accountNumber,
+  bankCode,
+  note,
+  shareData,
+  onClose,
+  isSharedView = false,
+  bankIconUrl,
+  transferAppUrl,
+  onRescan,
+  title,
+  hideClose = false,
+  cards,
+  activeCardId,
+  onActiveCardChange,
+  onManageAccounts,
+}: QRDisplayProps) => {
   const t = useLocaleStore((s) => s.t);
   const storedLogoType = useQRSettingsStore((s) => s.logoType);
   const storedShowAccount = useQRSettingsStore((s) => s.showAccount);
@@ -236,119 +108,7 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
     }];
   }, [cards, value, bankName, bankCode, accountNumber, bankIconUrl, shareData]);
 
-  const externalActiveIndex = useMemo(
-    () => findCardIndex(allCards, activeCardId),
-    [allCards, activeCardId],
-  );
-
-  const renderSlides = useMemo(() => buildRenderSlides(allCards), [allCards]);
-
-  const canSwitch = allCards.length > 1;
-  const hasExternalSync = canSwitch && activeCardId != null && typeof onActiveCardChange === 'function';
-  const [currentRenderIndex, setCurrentRenderIndex] = useState(() => getRealRenderIndex(externalActiveIndex, allCards.length));
-  const currentRenderIndexRef = useRef(currentRenderIndex);
-
-  /**
-   * Cache of bank icons converted to data URIs for export-safe QR rendering.
-   * All carousel cards can reuse the same cached asset without re-fetching.
-   */
-  const [bankIconCache, setBankIconCache] = useState<BankIconCache>({});
-  const loadingBankIconUrlsRef = useRef<Set<string>>(new Set());
-  const scrollViewportRef = useRef<HTMLDivElement>(null);
-  const scrollSettleTimerRef = useRef<number | null>(null);
-
-  const syncCurrentRenderIndex = useCallback((nextRenderIndex: number) => {
-    currentRenderIndexRef.current = nextRenderIndex;
-    setCurrentRenderIndex(nextRenderIndex);
-  }, []);
-
-  const clearScrollSettleTimer = useCallback(() => {
-    if (scrollSettleTimerRef.current) {
-      window.clearTimeout(scrollSettleTimerRef.current);
-      scrollSettleTimerRef.current = null;
-    }
-  }, []);
-
-  const bankIconUrls = useMemo(() => {
-    if (logoType !== 'bank') return [];
-    return Array.from(new Set(
-      allCards
-        .map((card) => card.bankIconUrl)
-        .filter((url): url is string => Boolean(url)),
-    ));
-  }, [allCards, logoType]);
-
-  useEffect(() => {
-    if (logoType !== 'bank' || bankIconUrls.length === 0) return;
-
-    let cancelled = false;
-
-    for (const url of bankIconUrls) {
-      if (bankIconCache[url] !== undefined || loadingBankIconUrlsRef.current.has(url)) continue;
-
-      loadingBankIconUrlsRef.current.add(url);
-      loadBankIcon(url)
-        .then((iconInfo) => {
-          if (cancelled) return;
-          setBankIconCache((prev) => (prev[url] !== undefined ? prev : { ...prev, [url]: iconInfo }));
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setBankIconCache((prev) => (prev[url] !== undefined ? prev : { ...prev, [url]: null }));
-        })
-        .finally(() => {
-          loadingBankIconUrlsRef.current.delete(url);
-        });
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [bankIconCache, bankIconUrls, logoType]);
-
-  /**
-   * Default OpenTWQR centre image for non-bank-logo mode.
-   */
-  const defaultCenterImage: StyledQRCodeCenterImage = useMemo(() => {
-    const logo = QR_CENTER_IMAGE_VERTICAL;
-    return { src: logo.src, width: logo.width, height: logo.height };
-  }, []);
-
-  const centerImagesByCardId = useMemo<Record<string, StyledQRCodeCenterImage | undefined>>(() => {
-    const next: Record<string, StyledQRCodeCenterImage | undefined> = {};
-
-    for (const card of allCards) {
-      if (logoType !== 'bank') {
-        next[card.id] = defaultCenterImage;
-        continue;
-      }
-
-      if (!card.bankIconUrl) {
-        next[card.id] = undefined;
-        continue;
-      }
-
-      const iconInfo = bankIconCache[card.bankIconUrl];
-      next[card.id] = iconInfo?.dataUri
-        ? { src: iconInfo.dataUri, width: iconInfo.width, height: iconInfo.height }
-        : undefined;
-    }
-
-    return next;
-  }, [allCards, bankIconCache, defaultCenterImage, logoType]);
-
-  const currentRenderSlide = renderSlides[currentRenderIndex] ?? renderSlides[0];
-  const activeIndex = currentRenderSlide?.logicalIndex ?? 0;
-  const currentCard = currentRenderSlide?.card ?? allCards[0];
-  const currentValue = currentCard?.value ?? value;
-  const currentBankName = currentCard?.bankName;
-  const currentBankCode = currentCard?.bankCode;
-  const currentTransferAppUrl = transferAppUrl;
-  const currentAccountNumber = currentCard?.accountNumber;
-  const currentShareData = currentCard?.shareData ?? shareData;
-  const currentCenterImage = currentCard ? centerImagesByCardId[currentCard.id] : defaultCenterImage;
-  const currentPosition = activeIndex + 1;
-  const currentAccountTitle = currentCard?.label || currentBankName || t.receive.myAccount;
+  const { defaultCenterImage, centerImagesByCardId } = useBankIconCache(allCards, logoType);
 
   const [qrSize, setQrSize] = useState(() => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
@@ -364,21 +124,44 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
   const [isEncrypting, setIsEncrypting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [feedbackClosing, setFeedbackClosing] = useState(false);
-  /**
-   * Reveal state — seeded from showAccountSetting so the initial visibility
-   * matches the user's QR preference. Once the modal is open, the eye icon
-   * toggles this independently of the setting; showAccountSetting is NOT
-   * re-consulted after initialisation.
-   *
-   * Both masked and revealed strings always have the same character count
-   * (same padding algorithm), so swapping content never causes layout shifts.
-   */
   const [accountRevealed, setAccountRevealed] = useState(showAccountSetting);
-  const currentAccountLiveLabel = t.qr.currentAccountLive(currentAccountTitle, currentPosition, allCards.length);
+
   const feedbackShowTimerRef = useRef<number | null>(null);
   const feedbackHideTimerRef = useRef<number | null>(null);
   const qrHandleRef = useRef<Record<string, StyledQRCodeHandle | null>>({});
   const modalRef = useRef<HTMLDivElement>(null);
+
+  const hasOverlayAbove = isFullscreen || shareMenu.isOpen || linkSettingsToggle.isOpen || showAccountPicker || isEncrypting;
+
+  const {
+    renderSlides,
+    canSwitch,
+    currentRenderIndex,
+    currentRenderSlide,
+    activeIndex,
+    scrollViewportRef,
+    handleViewportScroll,
+    handleGoPrev,
+    handleGoNext,
+    handleSelectAccountFromPicker,
+  } = useQRCarousel({
+    allCards,
+    activeCardId,
+    onActiveCardChange,
+    keyboardBlocked: hasOverlayAbove,
+  });
+
+  const currentCard = currentRenderSlide?.card ?? allCards[0];
+  const currentValue = currentCard?.value ?? value;
+  const currentBankName = currentCard?.bankName;
+  const currentBankCode = currentCard?.bankCode;
+  const currentTransferAppUrl = transferAppUrl;
+  const currentAccountNumber = currentCard?.accountNumber;
+  const currentShareData = currentCard?.shareData ?? shareData;
+  const currentCenterImage = currentCard ? centerImagesByCardId[currentCard.id] : defaultCenterImage;
+  const currentPosition = activeIndex + 1;
+  const currentAccountTitle = currentCard?.label || currentBankName || t.receive.myAccount;
+  const currentAccountLiveLabel = t.qr.currentAccountLive(currentAccountTitle, currentPosition, allCards.length);
 
   const accountPickerOptions = useMemo(() => {
     const orderedCards = [...allCards].sort((left, right) => {
@@ -390,13 +173,12 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
     const titleCounts = new Map<string, number>();
 
     const baseOptions = orderedCards.map((card) => {
-      const title = card.label || card.bankName || t.receive.myAccount;
-
-      titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+      const optionTitle = card.label || card.bankName || t.receive.myAccount;
+      titleCounts.set(optionTitle, (titleCounts.get(optionTitle) ?? 0) + 1);
 
       return {
         id: card.id,
-        title,
+        title: optionTitle,
         accountNumber: card.accountNumber,
         caption: formatBankCaption(card.bankName, card.bankCode),
         bankCode: card.bankCode ?? '—',
@@ -418,31 +200,20 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
 
   const qrRefCallbacks = useMemo<Record<string, (handle: StyledQRCodeHandle | null) => void>>(() => {
     const callbacks: Record<string, (handle: StyledQRCodeHandle | null) => void> = {};
-
     for (const slide of renderSlides) {
       callbacks[slide.renderKey] = (handle) => {
         qrHandleRef.current[slide.renderKey] = handle;
       };
     }
-
     return callbacks;
   }, [renderSlides]);
 
-  /**
-   * Returns the underlying QR canvas element for PNG export.
-   * StyledQRCode always uses data URIs for the centre logo, so the canvas
-   * is never tainted by cross-origin resources.
-   */
   const getExportCanvas = useCallback((): HTMLCanvasElement | null => {
     return currentRenderSlide ? (qrHandleRef.current[currentRenderSlide.renderKey]?.getCanvas() ?? null) : null;
   }, [currentRenderSlide]);
 
   const trimmedCustomName = customName.trim();
 
-  /**
-   * Labels to include in exported PNG images.
-   * Order: customName above QR, bankLine + accountLine below QR.
-   */
   const exportLabels = useMemo(() => ({
     customName: trimmedCustomName || undefined,
     bankLine: showBankNameSetting && currentBankName && currentBankCode
@@ -455,25 +226,18 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
 
   const { isClosing, requestClose, onAnimationEnd } = useDelayedClose(onClose, { historyBack: true });
 
-  /** `navigator.share` is only available in secure contexts (HTTPS / PWA). */
   const supportsNativeShare = typeof navigator.share === 'function';
-
-  /** `ClipboardItem` + `navigator.clipboard.write` for copying images. */
   const supportsClipboardWrite = typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
 
-  // Focus trap: active only when no sub-overlay is on top
   useFocusTrap(modalRef, !shareMenu.isOpen && !linkSettingsToggle.isOpen && !isFullscreen && !showAccountPicker);
   useScrollLock(true);
 
   const showFeedback = useCallback((msg: string) => {
     haptic();
-    // Cancel any in-flight timers
     if (feedbackShowTimerRef.current) window.clearTimeout(feedbackShowTimerRef.current);
     if (feedbackHideTimerRef.current) window.clearTimeout(feedbackHideTimerRef.current);
-    // Show immediately (restart)
     setFeedbackClosing(false);
     setFeedback(msg);
-    // Begin closing animation at 2 300 ms—toast disappears at 2 500 ms total
     feedbackShowTimerRef.current = window.setTimeout(() => {
       setFeedbackClosing(true);
       feedbackHideTimerRef.current = window.setTimeout(() => {
@@ -483,122 +247,12 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
     }, 2300);
   }, []);
 
-  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (feedbackShowTimerRef.current) window.clearTimeout(feedbackShowTimerRef.current);
       if (feedbackHideTimerRef.current) window.clearTimeout(feedbackHideTimerRef.current);
-      clearScrollSettleTimer();
     };
-  }, [clearScrollSettleTimer]);
-
-  const scrollToRenderIndex = useCallback((targetRenderIndex: number, behavior: 'smooth' | 'instant' = 'smooth') => {
-    const viewport = scrollViewportRef.current;
-    if (!viewport || !canSwitch) return;
-
-    const nextRenderIndex = clampIndex(targetRenderIndex, renderSlides.length);
-    const left = viewport.clientWidth * nextRenderIndex;
-
-    if (behavior !== 'smooth' || prefersReducedMotion()) {
-      viewport.scrollLeft = left;
-      return;
-    }
-
-    try {
-      viewport.scrollTo({ left, behavior: 'smooth' });
-    } catch {
-      viewport.scrollLeft = left;
-    }
-  }, [canSwitch, renderSlides.length]);
-
-  const commitLogicalIndex = useCallback((nextLogicalIndex: number) => {
-    const safeIndex = clampIndex(nextLogicalIndex, allCards.length);
-    const nextCardId = allCards[safeIndex]?.id;
-
-    if (hasExternalSync) {
-      if (nextCardId && nextCardId !== activeCardId) {
-        onActiveCardChange?.(nextCardId);
-      }
-    }
-  }, [activeCardId, allCards, hasExternalSync, onActiveCardChange]);
-
-  const syncActiveIndexFromScroll = useCallback(() => {
-    const viewport = scrollViewportRef.current;
-    if (!viewport || !canSwitch) return;
-
-    const rawRenderIndex = getNearestRenderIndex(viewport.scrollLeft, viewport.clientWidth, renderSlides.length);
-    const nextRenderIndex = getLoopedRenderIndex(rawRenderIndex, allCards.length);
-    const nextSlide = renderSlides[nextRenderIndex];
-    if (!nextSlide) return;
-
-    if (nextRenderIndex !== currentRenderIndexRef.current) {
-      syncCurrentRenderIndex(nextRenderIndex);
-    }
-
-    commitLogicalIndex(nextSlide.logicalIndex);
-
-    if (nextRenderIndex !== rawRenderIndex) {
-      scrollToRenderIndex(nextRenderIndex, 'instant');
-    }
-  }, [allCards.length, canSwitch, commitLogicalIndex, renderSlides, scrollToRenderIndex, syncCurrentRenderIndex]);
-
-  const syncVisibleRenderIndexFromScroll = useCallback(() => {
-    const viewport = scrollViewportRef.current;
-    if (!viewport || !canSwitch) return;
-
-    const rawRenderIndex = getNearestRenderIndex(viewport.scrollLeft, viewport.clientWidth, renderSlides.length);
-
-    if (rawRenderIndex !== currentRenderIndexRef.current) {
-      syncCurrentRenderIndex(rawRenderIndex);
-    }
-  }, [canSwitch, renderSlides.length, syncCurrentRenderIndex]);
-
-  const handleViewportScroll = useCallback(() => {
-    if (!canSwitch) return;
-
-    syncVisibleRenderIndexFromScroll();
-
-    clearScrollSettleTimer();
-
-    scrollSettleTimerRef.current = window.setTimeout(() => {
-      syncActiveIndexFromScroll();
-    }, SCROLL_SETTLE_DELAY_MS);
-  }, [canSwitch, clearScrollSettleTimer, syncActiveIndexFromScroll, syncVisibleRenderIndexFromScroll]);
-
-  useEffect(() => {
-    const viewport = scrollViewportRef.current;
-    if (!viewport || !canSwitch) return;
-
-    const handleScrollEnd = () => {
-      clearScrollSettleTimer();
-      syncActiveIndexFromScroll();
-    };
-
-    viewport.addEventListener('scrollend', handleScrollEnd as EventListener);
-    return () => viewport.removeEventListener('scrollend', handleScrollEnd as EventListener);
-  }, [canSwitch, clearScrollSettleTimer, syncActiveIndexFromScroll]);
-
-  useLayoutEffect(() => {
-    if (!canSwitch) return;
-    const desiredRenderIndex = getRealRenderIndex(externalActiveIndex, allCards.length);
-
-    if (desiredRenderIndex !== currentRenderIndexRef.current) {
-      syncCurrentRenderIndex(desiredRenderIndex);
-    }
-
-    scrollToRenderIndex(desiredRenderIndex, 'instant');
-  }, [allCards.length, canSwitch, externalActiveIndex, scrollToRenderIndex, syncCurrentRenderIndex]);
-
-  useEffect(() => {
-    if (!canSwitch) return;
-
-    const handleResize = () => {
-      scrollToRenderIndex(currentRenderIndexRef.current, 'instant');
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [canSwitch, scrollToRenderIndex]);
+  }, []);
 
   // Escape handler — closes the topmost active layer
   const shareMenuIsOpen = shareMenu.isOpen;
@@ -610,9 +264,7 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (isFullscreen) return; // QRFullscreen has its own Escape handler
-      if (isEncrypting) return;
-      if (accountPickerIsOpen) return;
+      if (isFullscreen || isEncrypting || accountPickerIsOpen) return;
       if (linkSettingsIsOpen) { linkSettingsClose(); return; }
       if (shareMenuIsOpen) { shareMenuClose(); return; }
       requestClose();
@@ -620,89 +272,6 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [requestClose, isFullscreen, shareMenuIsOpen, shareMenuClose, linkSettingsIsOpen, linkSettingsClose, isEncrypting, accountPickerIsOpen]);
-
-  const goToRenderIndex = useCallback((targetRenderIndex: number) => {
-    const nextRenderIndex = clampIndex(targetRenderIndex, renderSlides.length);
-    if (nextRenderIndex === currentRenderIndexRef.current) return;
-    haptic();
-    scrollToRenderIndex(nextRenderIndex, 'smooth');
-  }, [renderSlides.length, scrollToRenderIndex]);
-
-  const normalizeLoopBoundaryForNavigation = useCallback(() => {
-    if (!canSwitch) return currentRenderIndexRef.current;
-
-    const nextRenderIndex = getLoopedRenderIndex(currentRenderIndexRef.current, allCards.length);
-    if (nextRenderIndex === currentRenderIndexRef.current) return nextRenderIndex;
-
-    const nextSlide = renderSlides[nextRenderIndex];
-    if (!nextSlide) return currentRenderIndexRef.current;
-
-    clearScrollSettleTimer();
-    syncCurrentRenderIndex(nextRenderIndex);
-    commitLogicalIndex(nextSlide.logicalIndex);
-    scrollToRenderIndex(nextRenderIndex, 'instant');
-
-    return nextRenderIndex;
-  }, [allCards.length, canSwitch, clearScrollSettleTimer, commitLogicalIndex, renderSlides, scrollToRenderIndex, syncCurrentRenderIndex]);
-
-  const handleGoPrev = useCallback(() => {
-    if (!canSwitch) return;
-    const baseRenderIndex = normalizeLoopBoundaryForNavigation();
-    const targetRenderIndex = baseRenderIndex <= 1
-      ? 0
-      : baseRenderIndex - 1;
-    goToRenderIndex(targetRenderIndex);
-  }, [canSwitch, goToRenderIndex, normalizeLoopBoundaryForNavigation]);
-
-  const handleGoNext = useCallback(() => {
-    if (!canSwitch) return;
-    const baseRenderIndex = normalizeLoopBoundaryForNavigation();
-    const targetRenderIndex = baseRenderIndex >= allCards.length
-      ? allCards.length + 1
-      : baseRenderIndex + 1;
-    goToRenderIndex(targetRenderIndex);
-  }, [allCards.length, canSwitch, goToRenderIndex, normalizeLoopBoundaryForNavigation]);
-
-  const handleSelectAccountFromPicker = useCallback((cardId: string) => {
-    const logicalIndex = findCardIndex(allCards, cardId);
-    if (logicalIndex < 0) {
-      return;
-    }
-
-    const targetRenderIndex = canSwitch
-      ? getRealRenderIndex(logicalIndex, allCards.length)
-      : 0;
-
-    if (targetRenderIndex === currentRenderIndexRef.current) return;
-
-    if (canSwitch) {
-      goToRenderIndex(targetRenderIndex);
-      return;
-    }
-
-    const nextSlide = renderSlides[targetRenderIndex];
-    if (!nextSlide) return;
-    syncCurrentRenderIndex(targetRenderIndex);
-    commitLogicalIndex(nextSlide.logicalIndex);
-  }, [allCards, canSwitch, commitLogicalIndex, goToRenderIndex, renderSlides, syncCurrentRenderIndex]);
-
-  // Left/Right arrow keys — switch accounts (desktop keyboard support)
-  useEffect(() => {
-    if (!canSwitch) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isFullscreen || shareMenuIsOpen || linkSettingsIsOpen || accountPickerIsOpen || isEncrypting) return;
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        handleGoPrev();
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        handleGoNext();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canSwitch, handleGoNext, handleGoPrev, isFullscreen, shareMenuIsOpen, linkSettingsIsOpen, accountPickerIsOpen, isEncrypting]);
 
   // Responsive QR size for the modal view
   useEffect(() => {
@@ -870,7 +439,7 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
 
   /* --- Carousel panel renderer --- */
 
-  const renderPanel = ({ slide, renderIndex }: { slide: QRRenderSlide; renderIndex: number; }) => {
+  const renderPanel = ({ slide, renderIndex }: { slide: QRRenderSlide; renderIndex: number }) => {
     const { card, renderKey } = slide;
     const isCurrent = renderIndex === currentRenderIndex;
     const panelCenterImage = centerImagesByCardId[card.id];
@@ -1038,201 +607,196 @@ export const QRDisplay = ({ value, amount, bankName, accountNumber, bankCode, no
   /* --- Main modal --- */
   return (
     <>
-    <div ref={modalRef} className="fixed inset-0 z-80">
-      {/* Backdrop — animated independently; clicks close the modal */}
-      <div
-        className={`absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm motion-reduce:animate-none ${
-          isClosing ? 'animate-out fade-out duration-150' : 'animate-in fade-in duration-200'
-        }`}
-        onClick={hideClose ? undefined : requestClose}
-        aria-hidden="true"
-      />
+      <div ref={modalRef} className="fixed inset-0 z-80">
+        {/* Backdrop — animated independently; clicks close the modal */}
+        <div
+          className={`absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm motion-reduce:animate-none ${
+            isClosing ? 'animate-out fade-out duration-150' : 'animate-in fade-in duration-200'
+          }`}
+          onClick={hideClose ? undefined : requestClose}
+          aria-hidden="true"
+        />
 
-      {/* Card centering — pointer-events-none lets clicks fall through to backdrop */}
-      <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-6 pointer-events-none">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="qr-modal-title"
-        className={`pointer-events-auto app-modal-shell w-full max-w-sm bg-white dark:bg-zinc-900 shadow-2xl flex flex-col overflow-hidden max-h-app-modal motion-reduce:animate-none ${isClosing ? 'animate-out fade-out zoom-out-95 duration-150' : 'animate-in fade-in zoom-in-95 duration-200'}`}
-        onAnimationEnd={onAnimationEnd}
-      >
-        <div className={`flex-1 flex flex-col min-h-0 ${canSwitch ? 'select-none' : ''}`}>
-          {/* Header */}
-          <div className="shrink-0 px-5 pt-5 pb-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <h2 id="qr-modal-title" className="truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                    {title ?? t.qr.title}
-                  </h2>
-                  {canSwitch && (
-                    <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                      {currentPosition}/{allCards.length}
-                    </span>
+        {/* Card centering — pointer-events-none lets clicks fall through to backdrop */}
+        <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-6 pointer-events-none">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="qr-modal-title"
+            className={`pointer-events-auto app-modal-shell w-full max-w-sm bg-white dark:bg-zinc-900 shadow-2xl flex flex-col overflow-hidden max-h-app-modal motion-reduce:animate-none ${isClosing ? 'animate-out fade-out zoom-out-95 duration-150' : 'animate-in fade-in zoom-in-95 duration-200'}`}
+            onAnimationEnd={onAnimationEnd}
+          >
+            <div className={`flex-1 flex flex-col min-h-0 ${canSwitch ? 'select-none' : ''}`}>
+              {/* Header */}
+              <div className="shrink-0 px-5 pt-5 pb-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h2 id="qr-modal-title" className="truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+                        {title ?? t.qr.title}
+                      </h2>
+                      {canSwitch && (
+                        <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {currentPosition}/{allCards.length}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {!hideClose && (
+                    <button
+                      type="button"
+                      onClick={requestClose}
+                      aria-label={t.common.close}
+                      className="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-full p-2.5 text-zinc-400 transition-colors hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <X size={20} aria-hidden="true" />
+                    </button>
                   )}
                 </div>
               </div>
-              {!hideClose && (
-                <button
-                  type="button"
-                  onClick={requestClose}
-                  aria-label={t.common.close}
-                  className="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-full p-2.5 text-zinc-400 transition-colors hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800"
-                >
-                  <X size={20} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </div>
 
-          <span className="sr-only" aria-live="polite">
-            {currentAccountLiveLabel}
-          </span>
+              <span className="sr-only" aria-live="polite">
+                {currentAccountLiveLabel}
+              </span>
 
-          {/* Card viewport — native scroll-snap keeps DOM order stable, so the
-              visible card never teleports/recycles at the end of the gesture. */}
-          <div className="relative flex-1 min-h-0 overflow-hidden">
-          {canSwitch && (
-            <>
-              <div
-                className="pointer-events-none absolute left-2 z-10 -translate-y-1/2 sm:left-3"
-                style={{ top: carouselArrowTop }}
-              >
-                <button
-                  type="button"
-                  onClick={handleGoPrev}
-                  aria-label={t.qr.switchPrev}
-                  className={carouselArrowButtonClass}
-                >
-                  <ChevronLeft size={18} aria-hidden="true" />
-                </button>
-              </div>
+              {/* Card viewport */}
+              <div className="relative flex-1 min-h-0 overflow-hidden">
+                {canSwitch && (
+                  <>
+                    <div
+                      className="pointer-events-none absolute left-2 z-10 -translate-y-1/2 sm:left-3"
+                      style={{ top: carouselArrowTop }}
+                    >
+                      <button
+                        type="button"
+                        onClick={handleGoPrev}
+                        aria-label={t.qr.switchPrev}
+                        className={carouselArrowButtonClass}
+                      >
+                        <ChevronLeft size={18} aria-hidden="true" />
+                      </button>
+                    </div>
 
-              <div
-                className="pointer-events-none absolute right-2 z-10 -translate-y-1/2 sm:right-3"
-                style={{ top: carouselArrowTop }}
-              >
-                <button
-                  type="button"
-                  onClick={handleGoNext}
-                  aria-label={t.qr.switchNext}
-                  className={carouselArrowButtonClass}
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </button>
-              </div>
-            </>
-          )}
-          {canSwitch ? (
-            <div
-              ref={scrollViewportRef}
-              className="h-full flex overflow-x-auto overflow-y-hidden scrollbar-none"
-              style={{
-                scrollSnapType: 'x mandatory',
-                overscrollBehaviorX: 'contain',
-                WebkitOverflowScrolling: 'touch',
-              }}
-              onScroll={handleViewportScroll}
-            >
-              {renderSlides.map((slide, renderIndex) => {
-                const isCurrent = renderIndex === currentRenderIndex;
-
-                return (
+                    <div
+                      className="pointer-events-none absolute right-2 z-10 -translate-y-1/2 sm:right-3"
+                      style={{ top: carouselArrowTop }}
+                    >
+                      <button
+                        type="button"
+                        onClick={handleGoNext}
+                        aria-label={t.qr.switchNext}
+                        className={carouselArrowButtonClass}
+                      >
+                        <ChevronRight size={18} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </>
+                )}
+                {canSwitch ? (
                   <div
-                    key={slide.renderKey}
-                    className="w-full h-full shrink-0"
-                    style={{ scrollSnapAlign: 'start', scrollSnapStop: 'always' }}
-                    inert={!isCurrent}
-                    aria-hidden={!isCurrent}
+                    ref={scrollViewportRef}
+                    className="h-full flex overflow-x-auto overflow-y-hidden scrollbar-none"
+                    style={{
+                      scrollSnapType: 'x mandatory',
+                      overscrollBehaviorX: 'contain',
+                      WebkitOverflowScrolling: 'touch',
+                    }}
+                    onScroll={handleViewportScroll}
                   >
-                    {renderPanel({ slide, renderIndex })}
+                    {renderSlides.map((slide, renderIndex) => {
+                      const isCurrent = renderIndex === currentRenderIndex;
+
+                      return (
+                        <div
+                          key={slide.renderKey}
+                          className="w-full h-full shrink-0"
+                          style={{ scrollSnapAlign: 'start', scrollSnapStop: 'always' }}
+                          inert={!isCurrent}
+                          aria-hidden={!isCurrent}
+                        >
+                          {renderPanel({ slide, renderIndex })}
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                ) : (
+                  currentRenderSlide ? renderPanel({ slide: currentRenderSlide, renderIndex: currentRenderIndex }) : null
+                )}
+              </div>
             </div>
-          ) : (
-            /* Single panel — no carousel */
-            currentRenderSlide ? renderPanel({ slide: currentRenderSlide, renderIndex: currentRenderIndex }) : null
-          )}
+            {renderStaticFooter()}
           </div>
         </div>
-        {renderStaticFooter()}
       </div>
-      </div>
-    </div>
 
-    {/* Sub-overlays — rendered outside the main modal to prevent
-        animationend events from bubbling into the QR card handler */}
+      {/* Sub-overlays — rendered outside the main modal to prevent
+          animationend events from bubbling into the QR card handler */}
 
-    {/* Share menu overlay */}
-    {!isSharedView && shareMenu.isOpen && (
-      <ShareMenu
-        isClosing={shareMenu.isClosing}
-        onClose={() => shareMenu.close()}
-        onAnimationEnd={shareMenu.onAnimationEnd}
-        onCopyLink={handleCopyLink}
-        onShareLink={handleShareLink}
-        onCopyImage={supportsClipboardWrite ? handleCopyImage : undefined}
-        onShareImage={handleShareImage}
-        onDownloadImage={handleDownloadImage}
-        supportsNativeShare={supportsNativeShare}
-      />
-    )}
+      {!isSharedView && shareMenu.isOpen && (
+        <ShareMenu
+          isClosing={shareMenu.isClosing}
+          onClose={() => shareMenu.close()}
+          onAnimationEnd={shareMenu.onAnimationEnd}
+          onCopyLink={handleCopyLink}
+          onShareLink={handleShareLink}
+          onCopyImage={supportsClipboardWrite ? handleCopyImage : undefined}
+          onShareImage={handleShareImage}
+          onDownloadImage={handleDownloadImage}
+          supportsNativeShare={supportsNativeShare}
+        />
+      )}
 
-    {/* Link settings dialog */}
-    {!isSharedView && linkSettingsToggle.isOpen && (
-      <LinkSettingsDialog
-        isClosing={linkSettingsToggle.isClosing}
-        onClose={() => !isEncrypting && linkSettingsToggle.close()}
-        onAnimationEnd={linkSettingsToggle.onAnimationEnd}
-        action={linkAction}
-        expiry={linkExpiry}
-        setExpiry={setLinkExpiry}
-        password={linkPassword}
-        setPassword={setLinkPassword}
-        isEncrypting={isEncrypting}
-        onConfirm={handleLinkConfirm}
-      />
-    )}
+      {!isSharedView && linkSettingsToggle.isOpen && (
+        <LinkSettingsDialog
+          isClosing={linkSettingsToggle.isClosing}
+          onClose={() => !isEncrypting && linkSettingsToggle.close()}
+          onAnimationEnd={linkSettingsToggle.onAnimationEnd}
+          action={linkAction}
+          expiry={linkExpiry}
+          setExpiry={setLinkExpiry}
+          password={linkPassword}
+          setPassword={setLinkPassword}
+          isEncrypting={isEncrypting}
+          onConfirm={handleLinkConfirm}
+        />
+      )}
 
-    {showAccountPicker && (
-      <AccountPickerSheet
-        title={t.accountPicker.title}
-        description={t.accountPicker.description}
-        options={accountPickerOptions}
-        selectedId={currentCard?.id ?? allCards[0]?.id ?? ''}
-        onSelect={handleSelectAccountFromPicker}
-        onClose={() => setShowAccountPicker(false)}
-        onManageAccounts={onManageAccounts ? () => {
-          setShowAccountPicker(false);
-          requestClose(() => onManageAccounts());
-        } : undefined}
-        manageLabel={t.accountPicker.manageAccounts}
-        selectedLabel={t.accountPicker.selected}
-        closeLabel={t.common.close}
-      />
-    )}
+      {showAccountPicker && (
+        <AccountPickerSheet
+          title={t.accountPicker.title}
+          description={t.accountPicker.description}
+          options={accountPickerOptions}
+          selectedId={currentCard?.id ?? allCards[0]?.id ?? ''}
+          onSelect={handleSelectAccountFromPicker}
+          onClose={() => setShowAccountPicker(false)}
+          onManageAccounts={onManageAccounts ? () => {
+            setShowAccountPicker(false);
+            requestClose(() => onManageAccounts());
+          } : undefined}
+          manageLabel={t.accountPicker.manageAccounts}
+          selectedLabel={t.accountPicker.selected}
+          closeLabel={t.common.close}
+        />
+      )}
 
-    {/* Fullscreen QR view */}
-    {isFullscreen && (
-      <QRFullscreen
-        value={currentValue}
-        amount={amount}
-        bankName={currentBankName}
-        note={note}
-        onExit={() => setIsFullscreen(false)}
-        qrCenterImage={currentCenterImage}
-        customName={trimmedCustomName || undefined}
-        showBankName={showBankNameSetting}
-        accountNumber={currentAccountNumber}
-        bankCode={currentBankCode}
-        showAccount={Boolean(currentAccountNumber)}
-        accountRevealed={accountRevealed}
-        dotStyle={dotStyle}
-        eyeStyle={eyeStyle}
-      />
-    )}
+      {isFullscreen && (
+        <QRFullscreen
+          value={currentValue}
+          amount={amount}
+          bankName={currentBankName}
+          note={note}
+          onExit={() => setIsFullscreen(false)}
+          qrCenterImage={currentCenterImage}
+          customName={trimmedCustomName || undefined}
+          showBankName={showBankNameSetting}
+          accountNumber={currentAccountNumber}
+          bankCode={currentBankCode}
+          showAccount={Boolean(currentAccountNumber)}
+          accountRevealed={accountRevealed}
+          dotStyle={dotStyle}
+          eyeStyle={eyeStyle}
+        />
+      )}
     </>
   );
 };

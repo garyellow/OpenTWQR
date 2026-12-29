@@ -30,7 +30,7 @@ const ICON_COLORS: Record<ConfirmDialogVariant, string> = {
 };
 
 const CONFIRM_BUTTONS: Record<ConfirmDialogVariant, string> = {
-  warning: 'text-amber-900 dark:text-amber-50 bg-amber-500 hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-400 focus-visible:ring-amber-500',
+  warning: 'text-amber-950 bg-amber-500 hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-400 focus-visible:ring-amber-500',
   danger: 'text-white bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 focus-visible:ring-red-500',
 };
 

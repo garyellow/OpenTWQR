@@ -37,6 +37,8 @@ const getResolvedTheme = (mode: ThemeMode): 'light' | 'dark' => {
   return mode;
 };
 
+let accentAnimationTimer: number | null = null;
+
 /**
  * Apply accent hue as CSS custom properties on :root.
  *
@@ -47,11 +49,17 @@ const getResolvedTheme = (mode: ThemeMode): 'light' | 'dark' => {
 export const applyAccentHue = (hue: number, animate = false) => {
   const root = document.documentElement;
   if (animate) {
+    if (accentAnimationTimer !== null) {
+      window.clearTimeout(accentAnimationTimer);
+    }
     root.classList.add('accent-animating');
-    setTimeout(() => root.classList.remove('accent-animating'), 500);
+    accentAnimationTimer = window.setTimeout(() => {
+      root.classList.remove('accent-animating');
+      accentAnimationTimer = null;
+    }, 500);
   }
   root.style.setProperty('--accent-hue', String(hue));
-  // Light mode accent colors
+  // Light mode accent colors (@property-typed for smooth interpolation)
   root.style.setProperty('--accent', `oklch(55% 0.15 ${hue})`);
   root.style.setProperty('--accent-hover', `oklch(48% 0.15 ${hue})`);
   root.style.setProperty('--accent-light', `oklch(95% 0.04 ${hue})`);
@@ -61,19 +69,6 @@ export const applyAccentHue = (hue: number, animate = false) => {
   root.style.setProperty('--accent-dark-hover', `oklch(80% 0.12 ${hue})`);
   root.style.setProperty('--accent-dark-light', `oklch(25% 0.04 ${hue})`);
   root.style.setProperty('--accent-dark-subtle', `oklch(30% 0.06 ${hue})`);
-
-  root.style.setProperty('--accent-08', `oklch(55% 0.15 ${hue} / 0.08)`);
-  root.style.setProperty('--accent-10', `oklch(55% 0.15 ${hue} / 0.10)`);
-  root.style.setProperty('--accent-12', `oklch(55% 0.15 ${hue} / 0.12)`);
-  root.style.setProperty('--accent-15', `oklch(55% 0.15 ${hue} / 0.15)`);
-  root.style.setProperty('--accent-20', `oklch(55% 0.15 ${hue} / 0.20)`);
-  root.style.setProperty('--accent-30', `oklch(55% 0.15 ${hue} / 0.30)`);
-  root.style.setProperty('--accent-dark-08', `oklch(75% 0.12 ${hue} / 0.08)`);
-  root.style.setProperty('--accent-dark-10', `oklch(75% 0.12 ${hue} / 0.10)`);
-  root.style.setProperty('--accent-dark-12', `oklch(75% 0.12 ${hue} / 0.12)`);
-  root.style.setProperty('--accent-dark-15', `oklch(75% 0.12 ${hue} / 0.15)`);
-  root.style.setProperty('--accent-dark-20', `oklch(75% 0.12 ${hue} / 0.20)`);
-  root.style.setProperty('--accent-dark-30', `oklch(75% 0.12 ${hue} / 0.30)`);
 };
 
 export const applyTheme = (mode: ThemeMode) => {

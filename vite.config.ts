@@ -175,14 +175,29 @@ export default defineConfig({
     }),
   ],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        // Split heavy vendor libraries into separate chunks so the browser
-        // can cache them independently from application code.
-        manualChunks(id: string) {
-          if (id.includes('react-router-dom') || id.includes('react-router')) {
-            return 'vendor-router'
-          }
+        // Use Rolldown's native codeSplitting to group vendor chunks cleanly
+        // and avoid emitting dozens of tiny <1 KB icon/utility fragments.
+        codeSplitting: {
+          minSize: 8_000,
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules\/(react|react-dom|scheduler)\//,
+              priority: 20,
+            },
+            {
+              name: 'vendor-router',
+              test: /node_modules\/(react-router|@remix-run)\//,
+              priority: 15,
+            },
+            {
+              name: 'vendor-icons',
+              test: /node_modules\/lucide-react\//,
+              priority: 10,
+            },
+          ],
         },
       },
     },

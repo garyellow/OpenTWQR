@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router';
 import { QRDisplay } from '../components/receive/QRDisplay';
 import { parseShareUrl } from '../utils/share';
 import { generateTWQR, stripCompanySuffix } from '../utils/twqr';

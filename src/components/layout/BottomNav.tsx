@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import { QrCode, ScanLine, Wallet, Settings } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { haptic } from '../../utils/haptics';

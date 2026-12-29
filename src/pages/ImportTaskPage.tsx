@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { TaskPage } from '../components/layout/TaskPage';
 import { ImportTaskContent } from '../components/settings/ImportTaskContent';
 import { useRouteTaskDismiss } from '../hooks/useRouteTaskDismiss';

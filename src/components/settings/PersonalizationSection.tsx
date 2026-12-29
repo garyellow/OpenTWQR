@@ -6,6 +6,7 @@ import { useLocaleStore } from '../../stores/useLocaleStore';
 import { isWebAuthnSupported, registerCredential } from '../../utils/authLock';
 import { haptic } from '../../utils/haptics';
 import { QRCodeSection } from './QRCodeSection';
+import { ToggleSwitch } from '../ui/ToggleSwitch';
 
 const DEFAULT_HUE = 216;
 
@@ -165,19 +166,7 @@ export const PersonalizationSection = () => {
               </div>
             </div>
             {/* Toggle switch */}
-            <div
-              aria-hidden="true"
-              className={`relative shrink-0 w-11 h-6.5 rounded-full transition-colors duration-200 ${
-                accentEnabled ? '' : 'bg-zinc-300 dark:bg-zinc-600'
-              }`}
-              style={accentEnabled ? { backgroundColor: 'var(--ca)' } : undefined}
-            >
-              <div
-                className={`absolute top-0.75 w-5 h-5 bg-white rounded-full shadow-xs transition-transform duration-200 ${
-                  accentEnabled ? 'translate-x-5.25' : 'translate-x-0.75'
-                }`}
-              />
-            </div>
+            <ToggleSwitch checked={accentEnabled} />
           </button>
 
           {/* Colour picker — only visible when enabled */}
@@ -281,19 +270,7 @@ export const PersonalizationSection = () => {
                   </div>
                 </div>
                 {/* Toggle switch */}
-                <div
-                  aria-hidden="true"
-                  className={`relative shrink-0 w-11 h-6.5 rounded-full transition-colors duration-200 ${
-                    authEnabled ? '' : 'bg-zinc-300 dark:bg-zinc-600'
-                  }`}
-                  style={authEnabled ? { backgroundColor: 'var(--ca)' } : undefined}
-                >
-                  <div
-                    className={`absolute top-0.75 w-5 h-5 bg-white rounded-full shadow-xs transition-transform duration-200 ${
-                      authEnabled ? 'translate-x-5.25' : 'translate-x-0.75'
-                    }`}
-                  />
-                </div>
+                <ToggleSwitch checked={authEnabled} />
               </button>
             ) : (
               /* Unsupported — show dimmed row; click reveals a brief toast */
@@ -314,9 +291,7 @@ export const PersonalizationSection = () => {
                     </p>
                   </div>
                 </div>
-                <div aria-hidden="true" className="relative shrink-0 w-11 h-6.5 rounded-full bg-zinc-300 dark:bg-zinc-600">
-                  <div className="absolute top-0.75 w-5 h-5 bg-white rounded-full shadow-xs translate-x-0.75" />
-                </div>
+                <ToggleSwitch checked={false} disabled />
               </button>
             )}
 
@@ -369,19 +344,7 @@ export const PersonalizationSection = () => {
             </div>
           </div>
           {/* Toggle switch */}
-          <div
-            aria-hidden="true"
-            className={`relative shrink-0 w-11 h-6.5 rounded-full transition-colors duration-200 ${
-              privacyBlurEnabled ? '' : 'bg-zinc-300 dark:bg-zinc-600'
-            }`}
-            style={privacyBlurEnabled ? { backgroundColor: 'var(--ca)' } : undefined}
-          >
-            <div
-              className={`absolute top-0.75 w-5 h-5 bg-white rounded-full shadow-xs transition-transform duration-200 ${
-                privacyBlurEnabled ? 'translate-x-5.25' : 'translate-x-0.75'
-              }`}
-            />
-          </div>
+          <ToggleSwitch checked={privacyBlurEnabled} />
         </button>
 
         {/* ── QR Code display settings (inlined after App Lock) ── */}

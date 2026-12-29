@@ -9,9 +9,11 @@ interface AmountInputProps {
   value: string;
   onChange: (value: string) => void;
   maxAmount?: number;
+  /** Disable global physical keyboard shortcuts (e.g. while a modal is open on top). */
+  keyboardDisabled?: boolean;
 }
 
-export const AmountInput = ({ value, onChange, maxAmount = 2_000_000 }: AmountInputProps) => {
+export const AmountInput = ({ value, onChange, maxAmount = 2_000_000, keyboardDisabled = false }: AmountInputProps) => {
   const t = useLocaleStore((s) => s.t);
   const [isShaking, setIsShaking] = useState(false);
 
@@ -48,6 +50,8 @@ export const AmountInput = ({ value, onChange, maxAmount = 2_000_000 }: AmountIn
 
   /* Physical keyboard support */
   useEffect(() => {
+    if (keyboardDisabled) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
       // Ignore when focus is on an input/textarea (e.g. note field)
       const tag = (e.target as HTMLElement)?.tagName;
@@ -67,7 +71,7 @@ export const AmountInput = ({ value, onChange, maxAmount = 2_000_000 }: AmountIn
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleDigit, handleBackspace, handleClear]);
+  }, [keyboardDisabled, handleDigit, handleBackspace, handleClear]);
 
   const formattedAmount = value ? AMOUNT_FORMATTER.format(parseInt(value, 10)) : '';
   const formattedMax = AMOUNT_FORMATTER.format(maxAmount);
@@ -150,7 +154,7 @@ export const AmountInput = ({ value, onChange, maxAmount = 2_000_000 }: AmountIn
           type="button"
           onClick={handleBackspace}
           aria-label={t.amount.backspace}
-          className="h-14 rounded-xl text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-200 dark:active:bg-zinc-700 action-transition flex items-center justify-center"
+          className="h-14 [@media(max-height:720px)]:h-11 rounded-xl text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-200 dark:active:bg-zinc-700 action-transition flex items-center justify-center"
         >
           <Delete size={28} aria-hidden="true" />
         </button>

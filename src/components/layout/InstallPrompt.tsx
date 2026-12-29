@@ -6,6 +6,8 @@ import { useLocaleStore } from '../../stores/useLocaleStore';
 interface InstallPromptProps {
   /** Controls visibility without unmounting, so captured browser install events are retained. */
   enabled?: boolean;
+  /** Lift the banner above the bottom tab bar when it is visible. */
+  hasBottomNav?: boolean;
 }
 
 /**
@@ -14,7 +16,7 @@ interface InstallPromptProps {
  * Visibility is controlled by the app shell so it never covers task pages,
  * shared payment pages, or the app-lock screen.
  */
-export const InstallPrompt = ({ enabled = true }: InstallPromptProps) => {
+export const InstallPrompt = ({ enabled = true, hasBottomNav = false }: InstallPromptProps) => {
   const t = useLocaleStore((s) => s.t);
   const { canShow, platform, promptInstall, dismiss } = useInstallPrompt();
   const [isExiting, setIsExiting] = useState(false);
@@ -50,11 +52,15 @@ export const InstallPrompt = ({ enabled = true }: InstallPromptProps) => {
   if (!enabled && !isExiting) return null;
   if ((!canShow && !isExiting) || !platform) return null;
 
+  const bottomClass = hasBottomNav
+    ? 'bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+0.75rem)]'
+    : 'bottom-6 pb-safe';
+
   return (
     <div
       role="complementary"
       aria-label={t.install.ariaLabel}
-      className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-90 w-[calc(100%-2.5rem)] max-w-sm pb-safe motion-reduce:animate-none ${
+      className={`fixed ${bottomClass} left-1/2 -translate-x-1/2 z-90 w-[calc(100%-2.5rem)] max-w-sm motion-reduce:animate-none ${
         isExiting
           ? 'animate-out slide-out-to-bottom-4 fade-out duration-300'
           : 'animate-in slide-in-from-bottom-4 fade-in duration-300'

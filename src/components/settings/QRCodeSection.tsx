@@ -4,6 +4,7 @@ import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { haptic } from '../../utils/haptics';
 import { AnimatedModal } from '../ui/AnimatedModal';
+import { ToggleSwitch } from '../ui/ToggleSwitch';
 import type { QRDotStyle, QREyeStyle } from '../../types';
 import { shouldAutoFocusTextInput } from '../../utils/shouldAutoFocusTextInput';
 
@@ -66,17 +67,6 @@ export const QRCodeSection = () => {
     close();
   }, [setCustomName]);
 
-  /** Inline toggle switch — reusable helper. */
-  const toggleSwitch = (checked: boolean) => (
-    <div
-      aria-hidden="true"
-      className={`relative shrink-0 w-11 h-6.5 rounded-full transition-colors duration-200 ${checked ? '' : 'bg-zinc-300 dark:bg-zinc-600'}`}
-      style={checked ? { backgroundColor: 'var(--ca)' } : undefined}
-    >
-      <div className={`absolute top-0.75 w-5 h-5 bg-white rounded-full shadow-xs transition-transform duration-200 ${checked ? 'translate-x-5.25' : 'translate-x-0.75'}`} />
-    </div>
-  );
-
   return (
     <>
       {/* ── Outer row — opens settings modal ── */}
@@ -102,6 +92,7 @@ export const QRCodeSection = () => {
           overlayClass="z-50"
           cardClass="max-w-sm"
           ariaLabelledby="qr-settings-modal-title"
+          disableFocusTrap={showStyleModal || showNameModal}
         >
           {(requestClose) => (
             <>
@@ -160,7 +151,7 @@ export const QRCodeSection = () => {
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{t.qrSettings.logoDesc}</p>
                     </div>
                   </div>
-                  {toggleSwitch(bankIconEnabled)}
+                  <ToggleSwitch checked={bankIconEnabled} />
                 </button>
 
                 {/* 3. Show bank name toggle */}
@@ -180,7 +171,7 @@ export const QRCodeSection = () => {
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{t.qrSettings.institutionNameDesc}</p>
                     </div>
                   </div>
-                  {toggleSwitch(showBankName)}
+                  <ToggleSwitch checked={showBankName} />
                 </button>
 
                 {/* 4. Show account number toggle */}
@@ -200,7 +191,7 @@ export const QRCodeSection = () => {
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{t.qrSettings.showAccountDesc}</p>
                     </div>
                   </div>
-                  {toggleSwitch(showAccount)}
+                  <ToggleSwitch checked={showAccount} />
                 </button>
 
                 {/* 5. QR Code appearance — opens style modal */}
@@ -240,7 +231,7 @@ export const QRCodeSection = () => {
       {showStyleModal && (
         <AnimatedModal
           onClose={() => setShowStyleModal(false)}
-          overlayClass="z-[60]"
+          overlayClass="z-60"
           cardClass="max-w-sm p-6"
           ariaLabelledby="style-modal-title"
         >
@@ -271,12 +262,11 @@ export const QRCodeSection = () => {
                         type="button"
                         onClick={() => handleSetDotStyle(style)}
                         aria-pressed={dotStyle === style}
-                        className={`flex-1 py-2.5 rounded-xl text-xs font-medium transition-[background-color,border-color,color] duration-150 border ${
+                        className={`flex-1 py-2.5 rounded-xl text-xs font-medium transition-[background-color,border-color,color] duration-150 border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 ${
                           dotStyle === style
-                            ? 'border-transparent text-white'
+                            ? 'border-transparent chip-accent'
                             : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-500'
                         }`}
-                        style={dotStyle === style ? { backgroundColor: 'var(--ca)' } : undefined}
                       >
                         {style === 'square' ? t.qrSettings.dotStyleSquare
                           : style === 'rounded' ? t.qrSettings.dotStyleRounded
@@ -296,12 +286,11 @@ export const QRCodeSection = () => {
                         type="button"
                         onClick={() => handleSetEyeStyle(style)}
                         aria-pressed={eyeStyle === style}
-                        className={`flex-1 py-2.5 rounded-xl text-xs font-medium transition-[background-color,border-color,color] duration-150 border ${
+                        className={`flex-1 py-2.5 rounded-xl text-xs font-medium transition-[background-color,border-color,color] duration-150 border focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 ${
                           eyeStyle === style
-                            ? 'border-transparent text-white'
+                            ? 'border-transparent chip-accent'
                             : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-500'
                         }`}
-                        style={eyeStyle === style ? { backgroundColor: 'var(--ca)' } : undefined}
                       >
                         {style === 'square' ? t.qrSettings.eyeStyleSquare : t.qrSettings.eyeStyleRounded}
                       </button>
@@ -326,7 +315,7 @@ export const QRCodeSection = () => {
       {showNameModal && (
         <AnimatedModal
           onClose={() => setShowNameModal(false)}
-          overlayClass="z-[60]"
+          overlayClass="z-60"
           cardClass="max-w-sm p-6"
           ariaLabelledby="custom-name-modal-title"
           initialFocusRef={allowAutoFocus ? inputRef : undefined}

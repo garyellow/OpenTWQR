@@ -369,12 +369,16 @@ function validateStyle(raw: unknown): BackupStyle | undefined {
   let hasAny = false;
 
   // Accent colour
-  if (typeof s.accentHue === 'number' && typeof s.accentEnabled === 'boolean') {
-    result.accentHue = s.accentHue;
+  const validHue = typeof s.accentHue === 'number' && Number.isFinite(s.accentHue) && s.accentHue >= 0 && s.accentHue <= 360
+    ? s.accentHue
+    : undefined;
+
+  if (validHue !== undefined && typeof s.accentEnabled === 'boolean') {
+    result.accentHue = validHue;
     result.accentEnabled = s.accentEnabled;
     hasAny = true;
-  } else if (typeof s.accentHue === 'number') {
-    result.accentHue = s.accentHue;
+  } else if (validHue !== undefined) {
+    result.accentHue = validHue;
     hasAny = true;
   } else if (typeof s.accentEnabled === 'boolean') {
     result.accentEnabled = s.accentEnabled;
@@ -464,7 +468,10 @@ function validatePaymentLinks(raw: unknown): BankUrlConfig[] | undefined {
         entry.sameInstitutionOnly = true;
       }
       if (typeof (c as Record<string, unknown>).launchUrl === 'string') {
-        entry.launchUrl = (c as Record<string, unknown>).launchUrl as string;
+        const launchUrl = (c as Record<string, unknown>).launchUrl as string;
+        if (!/^\s*(javascript|data|vbscript):/i.test(launchUrl)) {
+          entry.launchUrl = launchUrl;
+        }
       }
       validConfigs.push(entry);
     }
