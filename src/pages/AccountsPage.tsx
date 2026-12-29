@@ -5,7 +5,7 @@ import { AccountCard } from '../components/accounts/AccountCard';
 import { AccountSelectorCard } from '../components/accounts/AccountSelectorCard';
 import { AnimatedModal } from '../components/ui/AnimatedModal';
 import { Plus, Wallet, Trash2, Download } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useBanksStore } from '../stores/useBanksStore';
 import { haptic } from '../utils/haptics';
 import { maskAccount, stripCompanySuffix } from '../utils/twqr';

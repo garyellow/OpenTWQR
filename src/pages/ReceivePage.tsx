@@ -5,7 +5,7 @@ import { QRDisplay, type QRDisplayCard } from '../components/receive/QRDisplay';
 import { AnimatedModal } from '../components/ui/AnimatedModal';
 import { generateTWQR, maskAccount, removeInvisibleChars, stripCompanySuffix } from '../utils/twqr';
 import { QrCode, StickyNote, UserPen, X, Download, Zap, BookOpen, Plus } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { OpenTWQRLogo } from '../components/ui/OpenTWQRLogo';
@@ -325,7 +325,11 @@ export const ReceivePage = () => {
           <div className="flex-1 overflow-y-auto overscroll-contain min-h-0">
             <div className="min-h-full flex flex-col">
               <div className="my-auto py-3 flex flex-col items-center gap-3">
-                <AmountInput value={amount} onChange={setAmount} />
+                <AmountInput
+                  value={amount}
+                  onChange={setAmount}
+                  keyboardDisabled={showQR || showNoteInput || showMessageInput || showQuickAccess || showAccountPicker}
+                />
 
                 {/* Transaction note & personal message — two rows in a card */}
                 <div className="w-full px-6">

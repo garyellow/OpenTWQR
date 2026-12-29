@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router';
 import { useBanksStore } from './stores/useBanksStore';
 import { useThemeStore, applyTheme, applyAccentHue } from './stores/useThemeStore';
 import { useAuthStore, readLastActiveTimestamp, writeLastActiveTimestamp } from './stores/useAuthStore';
@@ -68,13 +68,16 @@ function App() {
   /* appStore hydration — wait for it alongside authStore so ReceivePage
      never shows a secondary PageLoader after the lazy chunk loads. */
   const appHydrated = useAppStore((s) => s.isHydrated);
+  const hasAccounts = useAppStore((s) => s.accounts.length > 0);
 
   const showLockScreen = authEnabled && !authUnlocked && !isSharedPage && authHydrated;
   const showGlobalAssistiveUI = !isSharedPage && !isShareTargetPage && !showLockScreen;
 
   /** Restrict floating overlays (OnboardingOverlay, InstallPrompt)
    *  to main tab routes to avoid covering back-buttons on sub-pages. */
-  const showOverlayUI = showGlobalAssistiveUI && (TAB_ROUTES as readonly string[]).includes(location.pathname);
+  const isTabRoute = (TAB_ROUTES as readonly string[]).includes(location.pathname);
+  const showOverlayUI = showGlobalAssistiveUI && isTabRoute;
+  const hasVisibleBottomNav = showOverlayUI && hasAccounts;
 
   /* ---------- Auto-lock on visibility change ---------- */
   const hiddenAtRef = useRef<number | null>(null);
@@ -192,8 +195,8 @@ function App() {
           </Routes>
         </Suspense>
       )}
-      <ReloadPrompt />
-      <InstallPrompt enabled={showOverlayUI} />
+      <ReloadPrompt hasBottomNav={hasVisibleBottomNav} />
+      <InstallPrompt enabled={showOverlayUI} hasBottomNav={hasVisibleBottomNav} />
       {showOverlayUI && <OnboardingOverlay />}
       <PrivacyScreen />
     </>

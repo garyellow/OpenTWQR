@@ -8,10 +8,55 @@ interface QRScannerProps {
 }
 
 const SCAN_INTERVAL_MS = 120;
+const FALLBACK_VIDEO_MAX_DIM = 640;
+const FALLBACK_IMAGE_MAX_DIM = 1600;
+
+type JsQRDecoder = typeof import('jsqr').default;
+let cachedJsQR: Promise<JsQRDecoder> | null = null;
+
+const loadJsQR = (): Promise<JsQRDecoder> => {
+  if (!cachedJsQR) {
+    cachedJsQR = import('jsqr').then((mod) => mod.default);
+  }
+  return cachedJsQR;
+};
 
 /**
- * Camera-based QR code scanner using the native BarcodeDetector API.
- * Falls back to image upload for unsupported browsers.
+ * Decode a QR code from an ImageBitmap or HTMLVideoElement using a reusable
+ * offscreen canvas + lazy-loaded jsQR (used when native BarcodeDetector is
+ * unavailable, e.g. iOS Safari and Firefox).
+ */
+async function decodeWithJsQR(
+  source: ImageBitmap | HTMLVideoElement,
+  sourceWidth: number,
+  sourceHeight: number,
+  maxDim: number,
+  reusableCanvas?: HTMLCanvasElement,
+): Promise<string | null> {
+  if (sourceWidth <= 0 || sourceHeight <= 0) return null;
+
+  const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+
+  const canvas = reusableCanvas ?? document.createElement('canvas');
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+
+  ctx.drawImage(source, 0, 0, width, height);
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const jsQR = await loadJsQR();
+  const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' });
+  return decoded?.data || null;
+}
+
+/**
+ * Camera-based QR code scanner using the native BarcodeDetector API when
+ * available, with a lazy-loaded jsQR fallback for iOS Safari / Firefox
+ * (covering both live camera frames and uploaded images).
  */
 export const QRScanner = ({ onScan, active }: QRScannerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -19,6 +64,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
   const scanningRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scanTimerRef = useRef<number | null>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [hasTorch, setHasTorch] = useState(false);
@@ -27,6 +73,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
 
   const t = useLocaleStore((s) => s.t);
 
+  const hasCameraApi = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
   const hasBarcodeDetector = typeof BarcodeDetector !== 'undefined';
 
   const clearScheduledScan = useCallback(() => {
@@ -50,7 +97,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
 
   /* ---------- Camera lifecycle effect ---------- */
   useEffect(() => {
-    if (!active || !hasBarcodeDetector) return;
+    if (!active || !hasCameraApi) return;
 
     let cancelled = false;
 
@@ -84,19 +131,42 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
           setTorchOn(false);
         }
 
-        // Start BarcodeDetector scan loop
-        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        // Use native BarcodeDetector when available; otherwise lazy-load jsQR
+        // and scan sampled video frames via an offscreen canvas.
+        const detector = hasBarcodeDetector
+          ? new BarcodeDetector({ formats: ['qr_code'] })
+          : null;
+        if (!detector) {
+          await loadJsQR();
+          if (cancelled) return;
+          fallbackCanvasRef.current ??= document.createElement('canvas');
+        }
         scanningRef.current = true;
 
         const scan = async () => {
           if (!scanningRef.current || !videoRef.current || cancelled) return;
 
           try {
-            const results = await detector.detect(videoRef.current);
-            if (results.length > 0 && results[0].rawValue) {
-              scanningRef.current = false;
-              onScan(results[0].rawValue);
-              return;
+            if (detector) {
+              const results = await detector.detect(videoRef.current);
+              if (results.length > 0 && results[0].rawValue) {
+                scanningRef.current = false;
+                onScan(results[0].rawValue);
+                return;
+              }
+            } else if (videoRef.current.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+              const decoded = await decodeWithJsQR(
+                videoRef.current,
+                videoRef.current.videoWidth,
+                videoRef.current.videoHeight,
+                FALLBACK_VIDEO_MAX_DIM,
+                fallbackCanvasRef.current ?? undefined,
+              );
+              if (decoded) {
+                scanningRef.current = false;
+                onScan(decoded);
+                return;
+              }
             }
           } catch {
             // Frame not ready or detection error — continue scanning
@@ -128,7 +198,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
       cancelled = true;
       stopStream();
     };
-  }, [active, hasBarcodeDetector, onScan, stopStream, retryCount]);
+  }, [active, hasCameraApi, hasBarcodeDetector, onScan, stopStream, retryCount]);
 
   /* ---------- Retry handler ---------- */
   const handleRetry = useCallback(() => {
@@ -165,24 +235,50 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
               return;
             }
           }
+
+          const decoded = await decodeWithJsQR(
+            bitmap,
+            bitmap.width,
+            bitmap.height,
+            FALLBACK_IMAGE_MAX_DIM,
+          );
+          if (decoded) {
+            onScan(decoded);
+            return;
+          }
+
           setError('no-qr-found');
         } finally {
           bitmap.close();
         }
       } catch {
         setError('decode-failed');
+      } finally {
+        // Reset input for re-selection
+        if (fileInputRef.current) fileInputRef.current.value = '';
       }
-
-      // Reset input for re-selection
-      if (fileInputRef.current) fileInputRef.current.value = '';
     },
     [onScan],
   );
 
+  const uploadErrorBanner = (error === 'no-qr-found' || error === 'decode-failed') ? (
+    <div className="fixed top-[calc(env(safe-area-inset-top)+1rem)] inset-x-4 flex justify-center z-50">
+      <button
+        type="button"
+        role="alert"
+        onClick={() => setError(null)}
+        className="bg-red-500/90 text-white px-4 py-2.5 rounded-xl text-sm font-medium backdrop-blur-sm shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/80"
+      >
+        {error === 'no-qr-found' ? t.scan.noQRFound : t.scan.decodeFailed}
+      </button>
+    </div>
+  ) : null;
+
   /* ---------- Error states ---------- */
-  if (!hasBarcodeDetector || error === 'no-camera') {
+  if (!hasCameraApi || error === 'no-camera') {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 gap-5 text-center">
+        {uploadErrorBanner}
         <div
           className="w-20 h-20 rounded-2xl flex items-center justify-center border shadow-xs"
           style={{
@@ -198,10 +294,10 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
         </div>
         <div className="space-y-2">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            {!hasBarcodeDetector ? t.scan.unsupportedTitle : t.scan.noCameraTitle}
+            {!hasCameraApi ? t.scan.unsupportedTitle : t.scan.noCameraTitle}
           </h2>
           <p className="text-zinc-500 dark:text-zinc-400 max-w-xs mx-auto leading-relaxed">
-            {!hasBarcodeDetector ? t.scan.unsupportedDesc : t.scan.noCameraDesc}
+            {!hasCameraApi ? t.scan.unsupportedDesc : t.scan.noCameraDesc}
           </p>
         </div>
         <label className="inline-flex items-center gap-2 px-6 py-3.5 btn-accent rounded-xl font-semibold cursor-pointer active:scale-98 action-transition shadow-xs focus-within:outline-hidden focus-within:ring-2 focus-within:ring-offset-2 dark:focus-within:ring-offset-zinc-950">
@@ -222,6 +318,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
   if (error === 'permission') {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 gap-5 text-center">
+        {uploadErrorBanner}
         <div
           className="w-20 h-20 rounded-2xl flex items-center justify-center border shadow-xs"
           style={{
@@ -270,6 +367,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
   if (error === 'unknown') {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 gap-5 text-center">
+        {uploadErrorBanner}
         <div
           className="w-20 h-20 rounded-2xl flex items-center justify-center border shadow-xs"
           style={{
@@ -395,17 +493,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
       </div>
 
       {/* Error toasts for file upload failures */}
-      {(error === 'no-qr-found' || error === 'decode-failed') && (
-        <div className="absolute top-16 inset-x-4 flex justify-center z-30">
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            className="bg-red-500/90 text-white px-4 py-2.5 rounded-xl text-sm font-medium backdrop-blur-sm shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/80"
-          >
-            {error === 'no-qr-found' ? t.scan.noQRFound : t.scan.decodeFailed}
-          </button>
-        </div>
-      )}
+      {uploadErrorBanner}
     </div>
   );
 };

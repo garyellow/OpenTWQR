@@ -38,7 +38,8 @@ interface UrlSchemeFormProps {
 export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyChange }: UrlSchemeFormProps) => {
   const t = useLocaleStore((s) => s.t);
   const banks = useBanksStore((s) => s.banks);
-  const { configs, addConfig } = useUrlSchemeStore();
+  const configs = useUrlSchemeStore((s) => s.configs);
+  const addConfig = useUrlSchemeStore((s) => s.addConfig);
 
   const existingConfig = useMemo(
     () => (initialBankCode ? configs.find((c) => c.bankCode === initialBankCode) : undefined),

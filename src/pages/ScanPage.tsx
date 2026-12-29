@@ -1,11 +1,12 @@
-import { useState, useCallback, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useLocation } from 'react-router';
 import { QRScanner } from '../components/scan/QRScanner';
 import { QRDisplay } from '../components/receive/QRDisplay';
 import { ScanRedirectView } from '../components/scan/ScanRedirectView';
 import type { PaymentAppEntry } from '../components/scan/ScanRedirectView';
 import { parseTWQR } from '../utils/parseTwqr';
 import { generateTWQR, stripCompanySuffix } from '../utils/twqr';
+import { useAppStore } from '../stores/useAppStore';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { useUrlSchemeStore } from '../stores/useUrlSchemeStore';
@@ -25,45 +26,38 @@ import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
  * 4. scanning=false, parsed, !transferAppUrl              → QRDisplay directly (hideClose, only rescan)
  * 5. scanning=false, !parsed                       → raw result card
  *
- * Module-level state cache: persists scan result across tab navigations so
- * switching away and back doesn't reset to the camera view. Cleared only
- * when the user explicitly taps "重新掃描".
+ * Transient scan state lives in `useAppStore` so switching away and back
+ * preserves the result until the user explicitly taps "重新掃描".
  */
-let _cachedScanResult: string | null = null;
-let _cachedScanning: boolean = true;
-
 export const ScanPage = () => {
   const t = useLocaleStore((s) => s.t);
   const banks = useBanksStore((s) => s.banks);
+  const scanResult = useAppStore((s) => s.scanResult);
+  const scanning = useAppStore((s) => s.isScanning);
+  const setScanResult = useAppStore((s) => s.setScanResult);
+  const resetScanState = useAppStore((s) => s.resetScanState);
   const location = useLocation();
   const preloadedFromShare = (location.state as { preloadedResult?: string } | null)?.preloadedResult;
+
+  const [copied, setCopied] = useState(false);
+  /** When true, QRDisplay is shown as overlay on top of ScanRedirectView. */
+  const [showQR, setShowQR] = useState(false);
 
   /**
    * When navigating here from the Share Target disambiguation screen
    * (`location.state.preloadedResult` is set), skip the camera and jump
    * directly to the result view. Clear navigation state immediately so
    * a back-then-forward doesn't re-trigger the preload.
-   *
-   * Otherwise, restore from module-level cache so switching tabs and
-   * returning keeps the previous result until the user taps "重新掃描".
    */
-  const [scanResult, setScanResult] = useState<string | null>(() => {
-    if (preloadedFromShare) {
-      const hs = window.history.state;
-      window.history.replaceState(hs ? { ...hs, usr: undefined } : {}, '');
-      _cachedScanResult = preloadedFromShare;
-      _cachedScanning = false;
-      return preloadedFromShare;
-    }
-    return _cachedScanResult;
-  });
-  const [scanning, setScanning] = useState<boolean>(() => {
-    if (preloadedFromShare) return false;
-    return _cachedScanning;
-  });
-  const [copied, setCopied] = useState(false);
-  /** When true, QRDisplay is shown as overlay on top of ScanRedirectView. */
-  const [showQR, setShowQR] = useState(false);
+  useEffect(() => {
+    if (!preloadedFromShare) return;
+    const hs = window.history.state;
+    window.history.replaceState(hs ? { ...hs, usr: undefined } : {}, '');
+    setScanResult(preloadedFromShare, false);
+  }, [preloadedFromShare, setScanResult]);
+
+  const effectiveScanResult = preloadedFromShare ?? scanResult;
+  const effectiveScanning = preloadedFromShare ? false : scanning;
 
   const bankByCode = useMemo(
     () => new Map(banks.map((bankEntry) => [bankEntry.code, bankEntry])),
@@ -71,29 +65,23 @@ export const ScanPage = () => {
   );
 
   const parsed = useMemo(() => {
-    if (!scanResult) return null;
-    return parseTWQR(scanResult);
-  }, [scanResult]);
+    if (!effectiveScanResult) return null;
+    return parseTWQR(effectiveScanResult);
+  }, [effectiveScanResult]);
 
   const handleScan = useCallback((value: string) => {
     haptic();
-    _cachedScanResult = value;
-    _cachedScanning = false;
-    setScanResult(value);
-    setScanning(false);
+    setScanResult(value, false);
     setShowQR(false);
-  }, []);
+  }, [setScanResult]);
 
   const resetToScanner = useCallback(() => {
-    _cachedScanResult = null;
-    _cachedScanning = true;
-    setScanResult(null);
-    setScanning(true);
+    resetScanState();
     setShowQR(false);
-  }, []);
+  }, [resetScanState]);
 
   const requestDismissResult = useHistoryDismissState({
-    active: !scanning,
+    active: !effectiveScanning,
     onDismiss: resetToScanner,
   });
 
@@ -176,16 +164,16 @@ export const ScanPage = () => {
 
   /* ---------- Copy raw result ---------- */
   const handleCopyRaw = useCallback(async () => {
-    if (!scanResult) return;
+    if (!effectiveScanResult) return;
     try {
-      await navigator.clipboard.writeText(scanResult);
+      await navigator.clipboard.writeText(effectiveScanResult);
       setCopied(true);
       haptic();
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard not available
     }
-  }, [scanResult]);
+  }, [effectiveScanResult]);
 
   /* ---------- Shared QRDisplay props ---------- */
   const transferAppUrl = hasPaymentApps ? paymentApps[0].appUrl : undefined;
@@ -210,7 +198,7 @@ export const ScanPage = () => {
   /* ---------- Layout ---------- */
   return (
     <div className="h-app-screen flex flex-col bg-zinc-50 dark:bg-zinc-950 pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom))]">
-      {!scanning && (
+      {!effectiveScanning && (
         <a
           href="#scan-main"
           className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-60 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-zinc-100 dark:focus:bg-zinc-900 focus:text-zinc-900 dark:focus:text-white"
@@ -219,7 +207,7 @@ export const ScanPage = () => {
         </a>
       )}
       {/* Header — hidden while scanning to maximise camera real-estate */}
-      {!scanning && (
+      {!effectiveScanning && (
         <header className="sticky top-0 z-20 shrink-0 bg-zinc-50/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-200/50 dark:border-zinc-800/50 pt-safe animate-in fade-in duration-200">
           <div className="flex items-center justify-between py-4 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))]">
             <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
@@ -230,7 +218,7 @@ export const ScanPage = () => {
       )}
 
       {/* Scanner */}
-      {scanning && <QRScanner onScan={handleScan} active={scanning} />}
+      {effectiveScanning && <QRScanner onScan={handleScan} active={effectiveScanning} />}
 
       {/*
        * All non-scanning states share one <main id="scan-main"> so the
@@ -238,7 +226,7 @@ export const ScanPage = () => {
        * which sub-state (raw result / ScanRedirectView / QRDisplay) is active.
        * QRDisplay uses fixed inset-0 so it is unaffected by this flex container.
        */}
-      {!scanning && (
+      {!effectiveScanning && (
         <main id="scan-main" className="flex-1 flex flex-col min-h-0">
           {/* Non-TWQR scan result */}
           {!parsed && (
@@ -248,13 +236,13 @@ export const ScanPage = () => {
                   {t.scan.rawResult}
                 </p>
                 <p className="text-zinc-900 dark:text-zinc-100 break-all font-mono text-sm leading-relaxed select-all">
-                  {scanResult}
+                  {effectiveScanResult}
                 </p>
 
                 <div className="flex gap-3 mt-5">
-                  {scanResult && /^https?:\/\//i.test(scanResult) && (
+                  {effectiveScanResult && /^https?:\/\//i.test(effectiveScanResult) && (
                     <a
-                      href={scanResult}
+                      href={effectiveScanResult}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => haptic()}

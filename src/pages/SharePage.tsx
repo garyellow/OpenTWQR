@@ -1,4 +1,4 @@
-import { useSearchParams, useNavigate, Navigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, Navigate } from 'react-router';
 import { parseTWQR, isTWQR } from '../utils/parseTwqr';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';

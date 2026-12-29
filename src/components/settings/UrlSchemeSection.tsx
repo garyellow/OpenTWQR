@@ -1,5 +1,5 @@
 import { Link2, ChevronRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { InfoTip } from '../ui/InfoTip';
 import { useUrlSchemeStore } from '../../stores/useUrlSchemeStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';

@@ -239,34 +239,22 @@ html.dark .chip-accent {
   --accent-dark-light:  oklch(25% 0.04 var(--accent-hue));
   --accent-dark-subtle: oklch(30% 0.06 var(--accent-hue));
 
-  --accent-08:      oklch(55% 0.15 var(--accent-hue) / 0.08);
-  --accent-10:      oklch(55% 0.15 var(--accent-hue) / 0.10);
-  --accent-12:      oklch(55% 0.15 var(--accent-hue) / 0.12);
-  --accent-15:      oklch(55% 0.15 var(--accent-hue) / 0.15);
-  --accent-20:      oklch(55% 0.15 var(--accent-hue) / 0.20);
-  --accent-30:      oklch(55% 0.15 var(--accent-hue) / 0.30);
-  --accent-dark-08: oklch(75% 0.12 var(--accent-hue) / 0.08);
-  --accent-dark-10: oklch(75% 0.12 var(--accent-hue) / 0.10);
-  --accent-dark-12: oklch(75% 0.12 var(--accent-hue) / 0.12);
-  --accent-dark-15: oklch(75% 0.12 var(--accent-hue) / 0.15);
-  --accent-dark-20: oklch(75% 0.12 var(--accent-hue) / 0.20);
-  --accent-dark-30: oklch(75% 0.12 var(--accent-hue) / 0.30);
-
   /*
    * Pre-resolved accent aliases — resolved via .dark cascade so we
-   * never need light-dark() in inline styles. All TSX code should reference
-   * these --ca-* vars instead of using light-dark() directly.
+   * never need light-dark() in inline styles. Opacity ramps are derived
+   * via color-mix() from --ca so they inherit both .dark mode and
+   * @property transitions automatically.
    */
   --ca:       var(--accent);
   --ca-hover: var(--accent-hover);
   --ca-light: var(--accent-light);
   --ca-subtle: var(--accent-subtle);
-  --ca-08:    var(--accent-08);
-  --ca-10:    var(--accent-10);
-  --ca-12:    var(--accent-12);
-  --ca-15:    var(--accent-15);
-  --ca-20:    var(--accent-20);
-  --ca-30:    var(--accent-30);
+  --ca-08:    color-mix(in oklch, var(--ca) 8%, transparent);
+  --ca-10:    color-mix(in oklch, var(--ca) 10%, transparent);
+  --ca-12:    color-mix(in oklch, var(--ca) 12%, transparent);
+  --ca-15:    color-mix(in oklch, var(--ca) 15%, transparent);
+  --ca-20:    color-mix(in oklch, var(--ca) 20%, transparent);
+  --ca-30:    color-mix(in oklch, var(--ca) 30%, transparent);
 }
 
 html.dark {
@@ -274,12 +262,6 @@ html.dark {
   --ca-hover: var(--accent-dark-hover);
   --ca-light: var(--accent-dark-light);
   --ca-subtle: var(--accent-dark-subtle);
-  --ca-08:    var(--accent-dark-08);
-  --ca-10:    var(--accent-dark-10);
-  --ca-12:    var(--accent-dark-12);
-  --ca-15:    var(--accent-dark-15);
-  --ca-20:    var(--accent-dark-20);
-  --ca-30:    var(--accent-dark-30);
 }
 
 html:not(.dark) {

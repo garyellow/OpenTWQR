@@ -12,12 +12,17 @@ interface AppState {
   /** Transient receive-page state (not persisted). */
   receiveAmount: string;
   receiveNote: string;
+  /** Transient scan-page state (not persisted; preserved across tab switches). */
+  scanResult: string | null;
+  isScanning: boolean;
   addAccount: (account: BankAccount) => void;
   removeAccount: (id: string) => void;
   updateAccount: (id: string, account: Partial<BankAccount>) => void;
   selectAccount: (id: string | null) => void;
   setReceiveAmount: (amount: string) => void;
   setReceiveNote: (note: string) => void;
+  setScanResult: (result: string | null, scanning: boolean) => void;
+  resetScanState: () => void;
   isDuplicate: (bankCode: string, accountNumber: string, excludeId?: string) => boolean;
 }
 
@@ -29,6 +34,8 @@ export const useAppStore = create<AppState>()(
       isHydrated: false,
       receiveAmount: '',
       receiveNote: '',
+      scanResult: null,
+      isScanning: true,
       addAccount: (account) =>
         set((state) => {
           const isFirst = state.accounts.length === 0;
@@ -64,6 +71,8 @@ export const useAppStore = create<AppState>()(
       selectAccount: (id) => set({ selectedAccountId: id }),
       setReceiveAmount: (amount) => set({ receiveAmount: amount }),
       setReceiveNote: (note) => set({ receiveNote: note }),
+      setScanResult: (scanResult, isScanning) => set({ scanResult, isScanning }),
+      resetScanState: () => set({ scanResult: null, isScanning: true }),
       isDuplicate: (bankCode, accountNumber, excludeId) => {
         const num = normalizeAccountNumber(accountNumber);
         return get().accounts.some(
