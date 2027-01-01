@@ -2,8 +2,8 @@
   "source": {
     "provider": "財金資訊股份有限公司（FISC）＋金融監督管理委員會（FSC）",
     "url": "https://www.fisc.com.tw/TC/OPENDATA/Comm1_MEMBER.xml",
-    "generatedAt": "2026-12-19T02:47:44.655Z",
-    "count": 91
+    "generatedAt": "2027-01-01T04:12:20.262Z",
+    "count": 89
   },
   "banks": [
     {
@@ -108,10 +108,6 @@
       "name": "台中商業銀行"
     },
     {
-      "code": "054",
-      "name": "京城商業銀行"
-    },
-    {
       "code": "060",
       "name": "兆豐票券金融股份有限公司"
     },
@@ -174,10 +170,6 @@
     {
       "code": "102",
       "name": "華泰商業銀行"
-    },
-    {
-      "code": "103",
-      "name": "臺灣新光商業銀行"
     },
     {
       "code": "108",

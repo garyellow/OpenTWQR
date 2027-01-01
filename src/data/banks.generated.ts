@@ -3,8 +3,8 @@ import type { Bank } from '../types';
 export const BANKS_SOURCE = {
   provider: '財金資訊股份有限公司（FISC）＋金融監督管理委員會（FSC）',
   url: 'https://www.fisc.com.tw/TC/OPENDATA/Comm1_MEMBER.xml',
-  generatedAt: '2026-12-19T02:47:44.655Z',
-  count: 91,
+  generatedAt: '2027-01-01T04:12:20.262Z',
+  count: 89,
 } as const;
 
 export const BANKS: Bank[] = [
@@ -33,7 +33,6 @@ export const BANKS: Bank[] = [
   { code: '050', name: '臺灣中小企業銀行' },
   { code: '052', name: '渣打國際商業銀行' },
   { code: '053', name: '台中商業銀行' },
-  { code: '054', name: '京城商業銀行' },
   { code: '060', name: '兆豐票券金融股份有限公司' },
   { code: '061', name: '中華票券金融股份有限公司' },
   { code: '062', name: '國際票券金融股份有限公司' },
@@ -50,7 +49,6 @@ export const BANKS: Bank[] = [
   { code: '098', name: '日商三菱日聯銀行台北分行' },
   { code: '101', name: '瑞興商業銀行' },
   { code: '102', name: '華泰商業銀行' },
-  { code: '103', name: '臺灣新光商業銀行' },
   { code: '108', name: '陽信商業銀行' },
   { code: '114', name: '基隆第一信用合作社' },
   { code: '115', name: '基隆市第二信用合作社' },
