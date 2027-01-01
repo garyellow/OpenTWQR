@@ -56,7 +56,7 @@ export interface StyledQRCodeCenterImage {
   height: number;
 }
 
-export interface StyledQRCodeProps {
+interface StyledQRCodeProps {
   /** QR code content string. */
   value: string;
   /** Canvas render size in CSS px (the physical canvas will be size × devicePixelRatio). */

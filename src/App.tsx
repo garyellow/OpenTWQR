@@ -8,7 +8,6 @@ import { AuthLockScreen } from './components/auth/AuthLockScreen';
 import { PrivacyScreen } from './components/auth/PrivacyScreen';
 import { ReloadPrompt } from './components/layout/ReloadPrompt';
 import { InstallPrompt } from './components/layout/InstallPrompt';
-import { OnboardingOverlay } from './components/layout/OnboardingOverlay';
 import { PageLoader } from './components/layout/PageLoader';
 import { TabLayout } from './components/layout/TabLayout';
 
@@ -68,16 +67,15 @@ function App() {
   /* appStore hydration — wait for it alongside authStore so ReceivePage
      never shows a secondary PageLoader after the lazy chunk loads. */
   const appHydrated = useAppStore((s) => s.isHydrated);
-  const hasAccounts = useAppStore((s) => s.accounts.length > 0);
 
   const showLockScreen = authEnabled && !authUnlocked && !isSharedPage && authHydrated;
   const showGlobalAssistiveUI = !isSharedPage && !isShareTargetPage && !showLockScreen;
 
-  /** Restrict floating overlays (OnboardingOverlay, InstallPrompt)
+  /** Restrict floating overlays (InstallPrompt)
    *  to main tab routes to avoid covering back-buttons on sub-pages. */
   const isTabRoute = (TAB_ROUTES as readonly string[]).includes(location.pathname);
   const showOverlayUI = showGlobalAssistiveUI && isTabRoute;
-  const hasVisibleBottomNav = showOverlayUI && hasAccounts;
+  const hasVisibleBottomNav = showOverlayUI;
 
   /* ---------- Auto-lock on visibility change ---------- */
   const hiddenAtRef = useRef<number | null>(null);
@@ -196,8 +194,7 @@ function App() {
         </Suspense>
       )}
       <ReloadPrompt hasBottomNav={hasVisibleBottomNav} />
-      <InstallPrompt enabled={showOverlayUI} hasBottomNav={hasVisibleBottomNav} />
-      {showOverlayUI && <OnboardingOverlay />}
+      <InstallPrompt enabled={showOverlayUI} />
       <PrivacyScreen />
     </>
   );

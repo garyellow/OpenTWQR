@@ -1,5 +1,5 @@
 import { useRef, type AnimationEvent } from 'react';
-import { X, Clipboard, Link2, Lock, Clock, Loader2 } from 'lucide-react';
+import { X, Clipboard, Lock, Clock, Loader2 } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import type { ExpiryOption } from '../../types';
@@ -8,7 +8,6 @@ interface LinkSettingsDialogProps {
   isClosing: boolean;
   onClose: () => void;
   onAnimationEnd: (e: AnimationEvent) => void;
-  action: 'copy' | 'share';
   expiry: ExpiryOption;
   setExpiry: (v: ExpiryOption) => void;
   password: string;
@@ -22,7 +21,6 @@ export const LinkSettingsDialog = ({
   isClosing,
   onClose,
   onAnimationEnd,
-  action,
   expiry,
   setExpiry,
   password,
@@ -145,12 +143,8 @@ export const LinkSettingsDialog = ({
             </>
           ) : (
             <>
-              {action === 'copy' ? (
-                <Clipboard size={18} aria-hidden="true" />
-              ) : (
-                <Link2 size={18} aria-hidden="true" />
-              )}
-              {action === 'copy' ? t.linkSettings.copyLinkAction : t.linkSettings.shareLinkAction}
+              <Clipboard size={18} aria-hidden="true" />
+              {t.linkSettings.copyLinkAction}
             </>
           )}
         </button>

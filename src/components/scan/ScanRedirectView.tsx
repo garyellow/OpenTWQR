@@ -1,11 +1,11 @@
-import { useState, useCallback } from 'react';
-import { ExternalLink, QrCode, Copy, Check, ScanLine, Banknote, StickyNote, CircleAlert, X, Rocket } from 'lucide-react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { ExternalLink, QrCode, Copy, Check, ScanLine, Banknote, StickyNote, Rocket, Eye, EyeOff } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
-import { maskAccount, formatCurrency } from '../../utils/twqr';
+import { maskAccount, formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../../utils/twqr';
 import { BankIcon } from '../accounts/BankIcon';
+import { InfoTip } from '../ui/InfoTip';
 import { haptic } from '../../utils/haptics';
 import { isIntentUrl } from '../../utils/urlScheme';
-import { AnimatedModal } from '../ui/AnimatedModal';
 import type { Bank } from '../../types';
 import type { ParsedTWQR } from '../../utils/parseTwqr';
 
@@ -15,8 +15,10 @@ export interface PaymentAppEntry {
   appUrl: string;
   bankIconUrl?: string;
   isSameInstitution: boolean;
-  /** True when cross-institution + sameInstitutionOnly — opens app without pre-filling data. */
+  /** True when the link only opens the app / scanner without pre-filling transfer fields. */
   launchOnly?: boolean;
+  /** Copy the recipient account number into the clipboard on tap before handing off. */
+  autoCopyAccount?: boolean;
 }
 
 interface ScanRedirectViewProps {
@@ -24,50 +26,95 @@ interface ScanRedirectViewProps {
   /** The bank that matches the scanned QR code's institution. */
   bank: Bank | null;
   bankIconUrl?: string;
-  /** All configured transfer apps with built URLs. */
+  /** All configured transfer apps with built URLs (may be empty). */
   paymentApps: PaymentAppEntry[];
+  /** True when the user has at least one saved account at the same institution. */
+  hasSameBankAccount?: boolean;
   onShowQR: () => void;
   onRescan: () => void;
 }
 
 /**
- * Scan result page shown when a scanned TWQR has transfer app configurations.
+ * Unified scan result page for parsed TWQR personal transfer codes.
  *
- * Displays the payment info card and a scrollable list of all configured
- * transfer apps. Same-institution apps are highlighted with accent colour;
- * cross-institution apps are shown below. Tap ⓘ for fee information.
+ * Shows a clean transfer summary card, concise fee/same-bank indicator (tap ⓘ
+ * for full fee tiers), optional configured transfer apps (auto-copying the
+ * account number for non-prefill apps), and direct Copy / Show QR / Rescan
+ * actions.
  */
 export const ScanRedirectView = ({
   parsed,
   bank,
   bankIconUrl,
   paymentApps,
+  hasSameBankAccount = false,
   onShowQR,
   onRescan,
 }: ScanRedirectViewProps) => {
   const t = useLocaleStore((s) => s.t);
   const [copied, setCopied] = useState(false);
-  const [showFeeInfo, setShowFeeInfo] = useState(false);
+  const [launchToast, setLaunchToast] = useState<string | null>(null);
+  const [accountRevealed, setAccountRevealed] = useState(true);
+  const copyTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const handleCopyAccount = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(parsed.accountNumber);
       haptic();
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard not available
     }
   }, [parsed.accountNumber]);
 
+  /**
+   * Fire-and-forget clipboard copy inside an <a> click so we never block
+   * or break the native user-gesture handoff on iOS Safari / Android Chrome.
+   */
+  const handleAppLaunch = useCallback((app: PaymentAppEntry) => {
+    haptic();
+    if (!app.autoCopyAccount) return;
+    navigator.clipboard?.writeText(parsed.accountNumber).then(() => {
+      setLaunchToast(t.scan.copiedAndOpening);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => setLaunchToast(null), 2500);
+    }).catch(() => { /* ignore */ });
+  }, [parsed.accountNumber, t.scan.copiedAndOpening]);
+
+  const hasPaymentApps = paymentApps.length > 0;
   const sameApps = paymentApps.filter((a) => a.isSameInstitution);
-  const crossApps = paymentApps.filter((a) => !a.isSameInstitution);
+  const otherApps = paymentApps.filter((a) => !a.isSameInstitution);
+  const displayBankName = bank ? stripCompanySuffix(bank.name) : `${t.scan.unknownBank} (${parsed.bankCode})`;
 
   return (
-    <div className="flex-1 flex flex-col animate-in fade-in duration-200 overflow-hidden">
-      {/* Bank info card — always visible */}
-      <div className="shrink-0 px-5 pt-5">
-        <div className="mx-auto w-full max-w-sm bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-lg p-6 space-y-5">
+    <div className="flex-1 flex flex-col animate-in fade-in duration-200 overflow-hidden relative">
+      {/* Auto-copy launch toast */}
+      {launchToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-[calc(env(safe-area-inset-top)+4.5rem)] left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-in fade-in slide-in-from-top-2 duration-200"
+        >
+          <div className="flex items-center gap-1.5 bg-zinc-900/90 dark:bg-zinc-100/90 text-white dark:text-zinc-900 text-xs font-medium px-3.5 py-2 rounded-full shadow-lg whitespace-nowrap">
+            <Check size={14} aria-hidden="true" />
+            {launchToast}
+          </div>
+        </div>
+      )}
+
+      {/* Bank info card — centered when no transfer apps are configured */}
+      <div className={hasPaymentApps ? 'shrink-0 px-5 pt-5' : 'flex-1 flex flex-col justify-center px-5 py-5'}>
+        <div className="mx-auto w-full max-w-sm app-surface shadow-sm p-5 space-y-4">
           {/* Bank header */}
           <div className="flex items-center gap-3.5">
             <BankIcon
@@ -76,18 +123,34 @@ export const ScanRedirectView = ({
               size="md"
             />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-zinc-900 dark:text-zinc-100 text-base truncate">
-                {bank?.name || `${t.scan.unknownBank} (${parsed.bankCode})`}
-              </p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 font-mono tracking-wide mt-0.5">
-                {maskAccount(parsed.accountNumber)}
-              </p>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <p className="font-semibold text-zinc-900 dark:text-zinc-100 text-base truncate">
+                  {displayBankName}
+                </p>
+                <span className="text-xs font-mono text-zinc-400 dark:text-zinc-500 shrink-0">
+                  {parsed.bankCode}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 font-mono tracking-wide truncate">
+                  {accountRevealed ? formatAccountDisplay(parsed.accountNumber) : maskAccount(parsed.accountNumber)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setAccountRevealed((prev) => !prev)}
+                  aria-label={accountRevealed ? t.qr.hideAccount : t.qr.revealAccount}
+                  aria-pressed={accountRevealed}
+                  className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-500 shrink-0"
+                >
+                  {accountRevealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Amount & note */}
           {(parsed.amount > 0 || parsed.note) && (
-            <div className="space-y-2.5 pt-1">
+            <div className="space-y-2.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
               {parsed.amount > 0 && (
                 <div className="flex items-center gap-2.5 text-sm">
                   <Banknote
@@ -98,7 +161,7 @@ export const ScanRedirectView = ({
                   <span className="text-zinc-600 dark:text-zinc-300 font-medium">
                     {t.scan.amount}
                   </span>
-                  <span className="ml-auto font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                  <span className="ml-auto text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
                     {formatCurrency(parsed.amount)}
                   </span>
                 </div>
@@ -120,105 +183,147 @@ export const ScanRedirectView = ({
               )}
             </div>
           )}
+
+          {/* Contextual same-bank indicator / reminder + clickable fee info trigger */}
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+            {hasSameBankAccount ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                {t.scan.sameBankFreeBadge}
+              </span>
+            ) : (
+              <span className="text-xs text-zinc-400 dark:text-zinc-500 truncate">
+                {t.qr.safetyReminder}
+              </span>
+            )}
+            <InfoTip variant="info" title={t.scan.feeInfoTitle} size={15} className="p-1.5 -mr-1 shrink-0">
+              <div className="space-y-3 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                <div className="flex items-start gap-2.5">
+                  <span className="inline-block w-2 h-2 rounded-full mt-2 shrink-0 bg-emerald-500" />
+                  <p>{t.scan.feeInfoSameBank}</p>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="inline-block w-2 h-2 rounded-full mt-2 shrink-0" style={{ backgroundColor: 'var(--ca)' }} />
+                  <p>{t.scan.feeInfoCrossBank}</p>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <span className="inline-block w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-600 mt-2 shrink-0" />
+                  <p>{t.scan.feeInfoPromo}</p>
+                </div>
+              </div>
+            </InfoTip>
+          </div>
         </div>
       </div>
 
-      {/* Transfer app selection — header pinned, list scrolls */}
-      <div className="flex-1 flex flex-col min-h-0 pt-4 px-5">
-        <div className="mx-auto w-full max-w-sm flex flex-col min-h-0 gap-2">
-          {/* Section header with fee info button */}
-          <div className="shrink-0 flex items-center justify-between px-1">
-            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
-              {t.scan.selectPaymentApp}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowFeeInfo(true)}
-              aria-label={t.scan.feeInfoTitle}
-              className={`p-1 transition-colors rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-500 ${
-                crossApps.length > 0
-                  ? 'text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300'
-                  : 'text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300'
-              }`}
-            >
-              <CircleAlert size={14} aria-hidden="true" />
-            </button>
-          </div>
+      {/* Transfer app selection — only rendered when user has configured apps */}
+      {hasPaymentApps && (
+        <div className="flex-1 flex flex-col min-h-0 pt-4 px-5">
+          <div className="mx-auto w-full max-w-sm flex flex-col min-h-0 gap-2">
+            <div className="shrink-0 flex items-center justify-between px-1">
+              <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 tracking-wider">
+                {t.scan.selectPaymentApp}
+              </h2>
+            </div>
 
-          {/* Scrollable app list */}
-          <div className="flex-1 overflow-y-auto overscroll-contain min-h-0">
-            <div className="flex flex-col gap-2 pb-3">
-          {sameApps.map((app) => (
-            <a
-              key={app.bankCode}
-              href={app.appUrl}
-              {...(isIntentUrl(app.appUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
-              onClick={() => haptic()}
-              className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold text-base focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-            >
-              <BankIcon iconUrl={app.bankIconUrl} bankCode={app.bankCode} size="sm" />
-              <span className="flex-1 min-w-0 truncate">{app.bankName}</span>
-              <ExternalLink size={16} className="shrink-0 opacity-75" aria-hidden="true" />
-            </a>
-          ))}
+            <div className="flex-1 overflow-y-auto overscroll-contain min-h-0">
+              <div className="flex flex-col gap-2 pb-3">
+                {sameApps.map((app) => (
+                  <a
+                    key={app.bankCode}
+                    href={app.appUrl}
+                    {...(isIntentUrl(app.appUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
+                    onClick={() => handleAppLaunch(app)}
+                    className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold text-base focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+                  >
+                    <BankIcon iconUrl={app.bankIconUrl} bankCode={app.bankCode} size="sm" />
+                    <span className="flex-1 min-w-0 truncate">{app.bankName}</span>
+                    {app.launchOnly && (
+                      <span className="text-[10px] opacity-80 font-normal shrink-0">{t.scan.autoCopyHint}</span>
+                    )}
+                    <ExternalLink size={16} className="shrink-0 opacity-75" aria-hidden="true" />
+                  </a>
+                ))}
 
-          {crossApps.map((app) => (
-            <a
-              key={app.bankCode}
-              href={app.appUrl}
-              {...(isIntentUrl(app.appUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
-              onClick={() => haptic()}
-              className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
-                app.launchOnly
-                  ? 'bg-zinc-50 dark:bg-zinc-800/50 border border-dashed border-zinc-300 dark:border-zinc-600'
-                  : 'bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-200/50 dark:border-zinc-700/50'
-              }`}
-            >
-              <BankIcon iconUrl={app.bankIconUrl} bankCode={app.bankCode} size="sm" />
-              <span className="flex-1 min-w-0 truncate">{app.bankName}</span>
-              {app.launchOnly && (
-                <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-normal shrink-0">{t.scan.launchOnly}</span>
-              )}
-              {app.launchOnly
-                ? <Rocket size={14} className="shrink-0 text-zinc-400 dark:text-zinc-500" aria-hidden="true" />
-                : <ExternalLink size={14} className="shrink-0 text-zinc-400 dark:text-zinc-500" aria-hidden="true" />
-              }
-            </a>
-          ))}
-
+                {otherApps.map((app) => (
+                  <a
+                    key={app.bankCode}
+                    href={app.appUrl}
+                    {...(isIntentUrl(app.appUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
+                    onClick={() => handleAppLaunch(app)}
+                    className={`w-full flex items-center gap-3.5 px-4 py-3.5 rounded-xl font-semibold text-sm active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                      app.launchOnly
+                        ? 'text-zinc-700 dark:text-zinc-300 bg-white dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800'
+                        : 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-200/50 dark:border-zinc-700/50'
+                    }`}
+                  >
+                    <BankIcon iconUrl={app.bankIconUrl} bankCode={app.bankCode} size="sm" />
+                    <span className="flex-1 min-w-0 truncate">{app.bankName}</span>
+                    {app.launchOnly && (
+                      <span className="text-[10px] font-normal shrink-0 text-zinc-400 dark:text-zinc-500">
+                        {t.scan.autoCopyHint}
+                      </span>
+                    )}
+                    {app.launchOnly
+                      ? <Rocket size={14} className="shrink-0 opacity-70" aria-hidden="true" />
+                      : <ExternalLink size={14} className="shrink-0 opacity-70" aria-hidden="true" />
+                    }
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Bottom actions — always visible */}
       <div className="shrink-0 px-5 pt-3 pb-5">
         <div className="mx-auto w-full max-w-sm flex flex-col gap-3">
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                haptic();
-                onShowQR();
-              }}
-              className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-            >
-              <QrCode size={16} aria-hidden="true" />
-              {t.scan.showQR}
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyAccount}
-              className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-            >
-              {copied ? (
-                <Check size={16} aria-hidden="true" />
-              ) : (
-                <Copy size={16} aria-hidden="true" />
-              )}
-              {copied ? t.scan.copiedAccount : t.scan.copyAccount}
-            </button>
-          </div>
+          {hasPaymentApps ? (
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic();
+                  onShowQR();
+                }}
+                className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+              >
+                <QrCode size={16} aria-hidden="true" />
+                {t.scan.showQR}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyAccount}
+                className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+              >
+                {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                {copied ? t.scan.copiedAccount : t.scan.copyAccount}
+              </button>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleCopyAccount}
+                className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-semibold text-base btn-accent active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+              >
+                {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
+                {copied ? t.scan.copiedAccount : t.scan.copyAccount}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  haptic();
+                  onShowQR();
+                }}
+                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+              >
+                <QrCode size={16} aria-hidden="true" />
+                {t.scan.showQR}
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -232,56 +337,6 @@ export const ScanRedirectView = ({
           </button>
         </div>
       </div>
-
-      {/* Fee info modal */}
-      {showFeeInfo && (
-        <AnimatedModal
-          onClose={() => setShowFeeInfo(false)}
-          overlayClass="z-50"
-          cardClass="max-w-sm p-6"
-          ariaLabelledby="fee-info-title"
-        >
-          {(requestClose) => (
-            <>
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center shrink-0">
-                    <CircleAlert size={18} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  </div>
-                  <h2 id="fee-info-title" className="text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-100 leading-snug">
-                    {t.scan.feeInfoTitle}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={requestClose}
-                  aria-label={t.common.close}
-                  className="p-2.5 -mr-2 -mt-1 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors shrink-0"
-                >
-                  <X size={20} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="space-y-3 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                <div className="flex items-start gap-2.5">
-                  <span className="inline-block w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style={{ backgroundColor: 'var(--ca)' }} />
-                  <p>{t.scan.feeInfoSameBank}</p>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <span className="inline-block w-2.5 h-2.5 rounded-full bg-zinc-300 dark:bg-zinc-600 mt-1.5 shrink-0" />
-                  <p>{t.scan.feeInfoCrossBank}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={requestClose}
-                className="w-full py-3.5 mt-5 rounded-xl font-semibold btn-accent active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-              >
-                {t.common.understand}
-              </button>
-            </>
-          )}
-        </AnimatedModal>
-      )}
     </div>
   );
 };

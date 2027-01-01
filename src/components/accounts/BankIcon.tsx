@@ -51,9 +51,12 @@ export const BankIcon = ({
 
   return (
     <div
-      className={`${containerClass} ${radiusClass} flex items-center justify-center font-semibold border shrink-0 overflow-hidden ${bgClass} ${className}`}
+      className={`relative ${containerClass} ${radiusClass} flex items-center justify-center font-semibold border shrink-0 overflow-hidden ${bgClass} ${className}`}
     >
-      {showImage ? (
+      {(!showImage || !imgReady) && (
+        <span className={textClass}>{bankCode.substring(0, 3)}</span>
+      )}
+      {showImage && (
         <img
           src={src}
           alt=""
@@ -61,12 +64,10 @@ export const BankIcon = ({
           height={iconPixelSize}
           onError={() => setErroredSrc(src!)}
           onLoad={() => setLoadedSrc(src!)}
-          className={`h-full w-full object-contain p-1 transition-opacity duration-200 ${imgReady ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 h-full w-full object-contain p-1 transition-opacity duration-200 ${imgReady ? 'opacity-100' : 'opacity-0'}`}
           loading="lazy"
           referrerPolicy="no-referrer"
         />
-      ) : (
-        <span className={textClass}>{bankCode.substring(0, 3)}</span>
       )}
     </div>
   );

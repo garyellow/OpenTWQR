@@ -62,26 +62,17 @@ export const OpenTWQRLogo = ({ className, variant = 'horizontal' }: OpenTWQRLogo
     >
       <title>Open TWQR</title>
 
-      {/* ── "Open" — Montserrat SemiBold filled outlines (teal) ── */}
       <g transform={openTransform}>
         <path d={OPEN_PATH} fill={TEAL} />
       </g>
 
-      {/* ── TWQR official logo paths ─────────────────────────────── */}
       <g transform={twqrTransform}>
-        {/* TW — stylised heartbeat (pink) */}
         <path d={TWQR_TW} fill={PINK} />
-        {/* Q — outer shape (teal) */}
         <path d={TWQR_Q_OUTER} fill={TEAL} />
-        {/* R — tip fragment (teal) */}
         <path d={TWQR_R_TIP} fill={TEAL} />
-        {/* R — body + diagonal stroke (teal) */}
         <path d={TWQR_R_BODY} fill={TEAL} />
-        {/* Period — outer (teal) */}
         <path d={TWQR_PERIOD_OUTER} fill={TEAL} />
-        {/* Period — inner (teal) */}
         <path d={TWQR_PERIOD_INNER} fill={TEAL} />
-        {/* QR interior accents (pink) */}
         <path d={TWQR_QR_ACCENTS} fill={PINK} />
       </g>
     </svg>

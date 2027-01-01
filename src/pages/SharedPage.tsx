@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, useNavigate, useLocation } from 'react-router';
 import { QRDisplay } from '../components/receive/QRDisplay';
 import { parseShareUrl } from '../utils/share';
 import { generateTWQR, stripCompanySuffix } from '../utils/twqr';
@@ -11,6 +11,7 @@ import { shouldAutoFocusTextInput } from '../utils/shouldAutoFocusTextInput';
 
 export const SharedPage = () => {
   const { data } = useParams<{ data: string }>();
+  const { hash } = useLocation();
   const navigate = useNavigate();
   const banks = useBanksStore((state) => state.banks);
   const t = useLocaleStore((s) => s.t);
@@ -20,10 +21,7 @@ export const SharedPage = () => {
   const [isDecrypting, setIsDecrypting] = useState(false);
   const allowAutoFocus = useMemo(() => shouldAutoFocusTextInput(), []);
 
-  const fragment = useMemo(() => {
-    const hash = window.location.hash;
-    return hash.startsWith('#') ? hash.slice(1) : '';
-  }, []);
+  const fragment = hash.startsWith('#') ? hash.slice(1) : '';
 
   // Initial parse (without password)
   useEffect(() => {

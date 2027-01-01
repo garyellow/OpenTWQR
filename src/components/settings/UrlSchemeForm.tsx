@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { BankSelect } from '../accounts/BankSelect';
 import { InfoTip } from '../ui/InfoTip';
+import { ToggleSwitch } from '../ui/ToggleSwitch';
 import { useUrlSchemeStore, type BankUrlConfig } from '../../stores/useUrlSchemeStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useBanksStore } from '../../stores/useBanksStore';
@@ -10,11 +11,13 @@ import {
   parseIntentInput,
   buildIntentUrl,
   isAndroid,
+  isSafeAppUrl,
   normalizeIntentUrl,
   parseManifestXml,
   type ParsedIntent,
   type ManifestDeepLink,
 } from '../../utils/urlScheme';
+import { stripCompanySuffix } from '../../utils/twqr';
 
 type InputMode = 'intent' | 'manifest' | 'manual';
 
@@ -47,14 +50,12 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
   );
 
   const android = useMemo(() => isAndroid(), []);
-  const initialMode = android && !existingConfig?.urlTemplate ? 'intent' : 'manual';
   const initialFormState = useMemo(() => ({
     bankCode: existingConfig?.bankCode || '',
     urlTemplate: existingConfig?.urlTemplate || '',
     sameInstitutionOnly: existingConfig?.sameInstitutionOnly ?? false,
     launchUrl: existingConfig?.launchUrl || '',
-    mode: initialMode,
-  }), [existingConfig?.bankCode, existingConfig?.launchUrl, existingConfig?.sameInstitutionOnly, existingConfig?.urlTemplate, initialMode]);
+  }), [existingConfig?.bankCode, existingConfig?.launchUrl, existingConfig?.sameInstitutionOnly, existingConfig?.urlTemplate]);
 
   const [bankCode, setBankCode] = useState(initialFormState.bankCode);
   const [urlTemplate, setUrlTemplate] = useState(initialFormState.urlTemplate);
@@ -62,8 +63,7 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
   const [launchUrl, setLaunchUrl] = useState(initialFormState.launchUrl);
   const [error, setError] = useState('');
 
-  // Android input mode: when editing, default to manual to show existing URL
-  const [mode, setMode] = useState<InputMode>(initialMode);
+  const [mode, setMode] = useState<InputMode>('manual');
 
   // Intent Parse mode state
   const [importText, setImportText] = useState('');
@@ -82,11 +82,11 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
     () => banks.find((b) => b.code === bankCode),
     [banks, bankCode],
   );
+  const existingDisplayName = selectedBank ? stripCompanySuffix(selectedBank.name) : bankCode;
   const isDirty = bankCode !== initialFormState.bankCode
     || urlTemplate !== initialFormState.urlTemplate
     || sameInstitutionOnly !== initialFormState.sameInstitutionOnly
     || launchUrl !== initialFormState.launchUrl
-    || mode !== initialFormState.mode
     || importText.trim().length > 0
     || manifestText.trim().length > 0;
 
@@ -103,9 +103,16 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
       setError(t.urlScheme.errorUrlTemplate);
       return;
     }
+    if (!isSafeAppUrl(urlTemplate) || (sameInstitutionOnly && launchUrl.trim() && !isSafeAppUrl(launchUrl))) {
+      setError(t.urlScheme.errorUnsafeUrl);
+      return;
+    }
 
     haptic();
-    const config: BankUrlConfig = { bankCode, urlTemplate: normalizeIntentUrl(urlTemplate.trim()) };
+    const config: BankUrlConfig = {
+      bankCode,
+      urlTemplate: normalizeIntentUrl(urlTemplate.trim()),
+    };
     if (sameInstitutionOnly) config.sameInstitutionOnly = true;
     if (sameInstitutionOnly && launchUrl.trim()) config.launchUrl = normalizeIntentUrl(launchUrl.trim());
     addConfig(config);
@@ -184,6 +191,11 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
       return;
     }
 
+    if (sameInstitutionOnly && launchUrl.trim() && !isSafeAppUrl(launchUrl)) {
+      setError(t.urlScheme.errorUnsafeUrl);
+      return;
+    }
+
     haptic();
     const link = manifestLinks[selectedLinkIdx];
     const intentParsed: ParsedIntent = {
@@ -192,7 +204,10 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
       dataUri: link.url,
     };
     const url = buildIntentUrl(intentParsed, { fallback: manifestFallback });
-    const config: BankUrlConfig = { bankCode, urlTemplate: normalizeIntentUrl(url) };
+    const config: BankUrlConfig = {
+      bankCode,
+      urlTemplate: normalizeIntentUrl(url),
+    };
     if (sameInstitutionOnly) config.sameInstitutionOnly = true;
     if (sameInstitutionOnly && launchUrl.trim()) config.launchUrl = normalizeIntentUrl(launchUrl.trim());
     addConfig(config);
@@ -209,9 +224,17 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
       return;
     }
 
+    if (sameInstitutionOnly && launchUrl.trim() && !isSafeAppUrl(launchUrl)) {
+      setError(t.urlScheme.errorUnsafeUrl);
+      return;
+    }
+
     haptic();
     const url = buildIntentUrl(parsedIntent, { fallback: intentFallback });
-    const config: BankUrlConfig = { bankCode, urlTemplate: normalizeIntentUrl(url) };
+    const config: BankUrlConfig = {
+      bankCode,
+      urlTemplate: normalizeIntentUrl(url),
+    };
     if (sameInstitutionOnly) config.sameInstitutionOnly = true;
     if (sameInstitutionOnly && launchUrl.trim()) config.launchUrl = normalizeIntentUrl(launchUrl.trim());
     addConfig(config);
@@ -231,7 +254,7 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
             </div>
             <div className="min-w-0">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                {selectedBank?.name || bankCode}
+                {existingDisplayName}
               </div>
               <div className="text-sm text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
                 {bankCode}
@@ -246,9 +269,9 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
       {android && (
         <div className="flex rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden">
           {([
+            { key: 'manual' as const, icon: <Link size={14} aria-hidden="true" />, label: t.urlScheme.modeManual },
             { key: 'intent' as const, icon: <Smartphone size={14} aria-hidden="true" />, label: t.urlScheme.modeIntent },
             { key: 'manifest' as const, icon: <FileText size={14} aria-hidden="true" />, label: t.urlScheme.modeManifest },
-            { key: 'manual' as const, icon: <Link size={14} aria-hidden="true" />, label: t.urlScheme.modeManual },
           ]).map(({ key, icon, label }) => (
             <button
               key={key}
@@ -644,10 +667,9 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
                 setSameInstitutionOnly(!sameInstitutionOnly);
               }}
               aria-label={t.urlScheme.sameInstitutionOnlyLabel}
-              className={`relative shrink-0 w-11 h-6.5 rounded-full transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 dark:focus-visible:ring-offset-zinc-900 ${sameInstitutionOnly ? '' : 'bg-zinc-300 dark:bg-zinc-600'}`}
-              style={sameInstitutionOnly ? { backgroundColor: 'var(--ca)' } : undefined}
+              className="rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 dark:focus-visible:ring-offset-zinc-900"
             >
-              <div className={`absolute top-0.75 w-5 h-5 bg-white rounded-full shadow-xs transition-transform duration-200 ${sameInstitutionOnly ? 'translate-x-5.25' : 'translate-x-0.75'}`} />
+              <ToggleSwitch checked={sameInstitutionOnly} />
             </button>
           </div>
 

@@ -52,13 +52,21 @@ const MANUAL_ENTRIES = [
 ];
 
 /**
- * Codes to exclude even if they appear in any source. These are infrastructure
- * or government entities that individual users cannot transfer to.
+ * Codes to exclude even if they appear in any source. These are infrastructure,
+ * bill finance, or government entities that individual users cannot transfer to.
  */
 const EXCLUDED_CODES = new Set([
   '000', // 中央銀行國庫局
+  '060', // 兆豐票券
+  '061', // 中華票券
+  '062', // 國際票券
+  '066', // 萬通票券
+  '372', // 大慶票券
+  '600', // 農金資訊股份有限公司
+  '952', // 財團法人農漁會南區資訊中心
   '995', // 關貿網路
   '996', // 財政部國庫署
+  '997', // 中華民國信用合作社聯合社南區聯合資訊處理中心
 ]);
 
 /** Sanity-check: these codes MUST appear in the final output. */
@@ -335,18 +343,21 @@ const fetchFromFallback = async () => {
 
 /* ── Output generation ── */
 
+const escapeSingleQuoted = (value) =>
+  String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
 const toTypeScript = (banks, source, nowIso) => {
   const bankLines = banks.map((bank) => {
-    const urlPart = bank.url ? `, url: '${bank.url}'` : '';
-    return `  { code: '${bank.code}', name: '${bank.name}'${urlPart} },`;
+    const urlPart = bank.url ? `, url: '${escapeSingleQuoted(bank.url)}'` : '';
+    return `  { code: '${escapeSingleQuoted(bank.code)}', name: '${escapeSingleQuoted(bank.name)}'${urlPart} },`;
   });
 
   return `import type { Bank } from '../types';
 
 export const BANKS_SOURCE = {
-  provider: '${source.provider}',
-  url: '${source.url}',
-  generatedAt: '${nowIso}',
+  provider: '${escapeSingleQuoted(source.provider)}',
+  url: '${escapeSingleQuoted(source.url)}',
+  generatedAt: '${escapeSingleQuoted(nowIso)}',
   count: ${banks.length},
 } as const;
 
@@ -359,9 +370,21 @@ ${bankLines.join('\n')}
 /* ── Main ── */
 
 const main = async () => {
+  // Load existing dataset first so a degraded fallback never strips known URLs
+  // or drops institutions when the Banking Bureau WAF blocks CI runners.
+  let existingJson = null;
+  let existingBanks = null;
+  try {
+    existingJson = JSON.parse(await readFile(OUTPUT_JSON, 'utf8'));
+    existingBanks = Array.isArray(existingJson?.banks) ? existingJson.banks : null;
+  } catch {
+    // File doesn't exist yet
+  }
+
   let bankMap;
   let sourceProvider;
   let sourceUrl;
+  let usedFallback = false;
 
   // 1. Try Banking Bureau as primary source
   try {
@@ -379,12 +402,44 @@ const main = async () => {
     );
     console.warn('Falling back to FISC + FSC...');
 
+    usedFallback = true;
     bankMap = await fetchFromFallback();
     sourceProvider = '財金資訊股份有限公司（FISC）＋金融監督管理委員會（FSC）';
     sourceUrl = FISC_SOURCE_URL;
   }
 
-  // 2. Add manual entries for non-FSC institutions
+  // 2. Preserve previously known official URLs (and Banking Bureau entries if
+  //    we fell back to FISC while FSC CSV is unavailable).
+  if (existingBanks) {
+    const existingWasBankingBureau = existingJson?.source?.provider === '金融監督管理委員會銀行局';
+    for (const existing of existingBanks) {
+      if (!existing?.code || EXCLUDED_CODES.has(existing.code)) continue;
+      const current = bankMap.get(existing.code);
+      if (current) {
+        if (!current.url && existing.url) {
+          current.url = ensureHttps(existing.url);
+        }
+        // Keep Banking Bureau's official name when FISC fallback is running.
+        if (usedFallback && existingWasBankingBureau && existing.name) {
+          current.name = existing.name;
+        }
+      } else if (usedFallback && existingWasBankingBureau) {
+        // Avoid dropping institutions (e.g. credit cooperatives / e-payments)
+        // when Banking Bureau temporarily blocks CI with 403.
+        bankMap.set(existing.code, {
+          name: existing.name,
+          ...(existing.url ? { url: ensureHttps(existing.url) } : {}),
+        });
+      }
+    }
+
+    if (usedFallback && existingWasBankingBureau) {
+      sourceProvider = existingJson.source.provider;
+      sourceUrl = existingJson.source.url;
+    }
+  }
+
+  // 3. Add manual entries for non-FSC institutions
   for (const entry of MANUAL_ENTRIES) {
     if (!bankMap.has(entry.code) && !EXCLUDED_CODES.has(entry.code)) {
       bankMap.set(entry.code, { name: entry.name, url: ensureHttps(entry.url) });
@@ -392,14 +447,14 @@ const main = async () => {
     }
   }
 
-  // 3. Apply manual URL overrides (fill in missing URLs)
+  // 4. Apply manual URL overrides (fill in missing URLs)
   for (const entry of MANUAL_ENTRIES) {
     if (bankMap.has(entry.code) && !bankMap.get(entry.code).url && entry.url) {
       bankMap.get(entry.code).url = ensureHttps(entry.url);
     }
   }
 
-  // 4. Build sorted array
+  // 5. Build sorted array
   const banks = [...bankMap.entries()]
     .map(([code, data]) => ({
       code,
@@ -408,7 +463,7 @@ const main = async () => {
     }))
     .sort((a, b) => Number(a.code) - Number(b.code));
 
-  // 5. Validate
+  // 6. Validate
   if (banks.length === 0) {
     throw new Error('No bank data produced.');
   }
@@ -419,15 +474,7 @@ const main = async () => {
     }
   }
 
-  // 6. Check if data has actually changed
-  let existingBanks = null;
-  try {
-    const existingJson = JSON.parse(await readFile(OUTPUT_JSON, 'utf8'));
-    existingBanks = existingJson.banks ?? null;
-  } catch {
-    // File doesn't exist yet
-  }
-
+  // 7. Check if data has actually changed
   const hasChanged =
     existingBanks === null ||
     JSON.stringify(banks) !== JSON.stringify(existingBanks);
@@ -437,7 +484,7 @@ const main = async () => {
     return;
   }
 
-  // 7. Write output files
+  // 8. Write output files
   const nowIso = new Date().toISOString();
   const source = { provider: sourceProvider, url: sourceUrl };
 

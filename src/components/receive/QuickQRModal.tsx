@@ -3,7 +3,7 @@ import { QrCode, Save, X, AlertCircle } from 'lucide-react';
 import { BankSelect } from '../accounts/BankSelect';
 import { AnimatedModal } from '../ui/AnimatedModal';
 import { QRDisplay } from './QRDisplay';
-import { generateTWQR, isValidAccount, normalizeAccountNumber, stripCompanySuffix } from '../../utils/twqr';
+import { generateTWQR, isValidAccount, isShortAccount, normalizeAccountNumber, stripCompanySuffix } from '../../utils/twqr';
 import { useBanksStore } from '../../stores/useBanksStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
@@ -43,23 +43,25 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
     return Number.isFinite(n) && n > 0 ? n : 0;
   }, [amount]);
 
+  const isAccountUsable = isValidAccount(accountNumber) || isShortAccount(accountNumber);
+
   const qrString = useMemo(() => {
-    if (!bankCode || !isValidAccount(accountNumber)) return null;
+    if (!bankCode || !isAccountUsable) return null;
     return generateTWQR({
       bankCode,
       accountNumber,
       amount: numAmount,
     });
-  }, [bankCode, accountNumber, numAmount]);
+  }, [bankCode, accountNumber, isAccountUsable, numAmount]);
 
   const shareData = useMemo(() => {
-    if (!bankCode || !isValidAccount(accountNumber)) return undefined;
+    if (!bankCode || !isAccountUsable) return undefined;
     return {
       bankCode,
       accountNumber,
       amount: numAmount > 0 ? numAmount : undefined,
     };
-  }, [bankCode, accountNumber, numAmount]);
+  }, [bankCode, accountNumber, isAccountUsable, numAmount]);
 
   const handleGenerate = useCallback(() => {
     setError('');
@@ -69,7 +71,7 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
       return;
     }
 
-    if (!isValidAccount(accountNumber)) {
+    if (!isAccountUsable) {
       setError(t.form.invalidAccount);
       return;
     }
@@ -77,10 +79,10 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
     haptic();
     setHasGenerated(true);
     setShowQR(true);
-  }, [bankCode, accountNumber, t]);
+  }, [bankCode, isAccountUsable, t]);
 
   const handleSave = useCallback(() => {
-    if (saved || !bankCode || !isValidAccount(accountNumber)) return;
+    if (saved || !bankCode || !isAccountUsable) return;
 
     haptic();
     const state = useAppStore.getState();
@@ -98,7 +100,7 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
       selectAccount(id);
     }
     setSaved(true);
-  }, [saved, bankCode, accountNumber, addAccount, selectAccount]);
+  }, [saved, bankCode, accountNumber, isAccountUsable, addAccount, selectAccount]);
 
   const inputClass =
     'w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3.5 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs';
@@ -161,7 +163,6 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
                   setHasGenerated(false);
                 }}
                 placeholder={t.form.accountPlaceholder}
-                maxLength={16}
                 className={inputClass}
               />
               <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-1.5 ml-1">
@@ -188,7 +189,15 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
                   pattern="[0-9]*"
                   autoComplete="off"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '');
+                    if (!digits) {
+                      setAmount('');
+                      return;
+                    }
+                    const parsed = parseInt(digits, 10);
+                    setAmount(String(Math.min(parsed, 2_000_000)));
+                  }}
                   placeholder="0"
                   className={`${inputClass} pl-12`}
                 />

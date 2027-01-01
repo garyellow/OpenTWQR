@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { safeGetItem, safeSetItem } from '../utils/safeStorage';
 
-export interface BeforeInstallPromptEvent extends Event {
+interface BeforeInstallPromptEvent extends Event {
   /**
    * Shows the browser's native install dialog.
    *

@@ -8,7 +8,7 @@ export type QRLogoType = 'opentwqr' | 'bank';
 interface QRSettingsState {
   /** Which logo to display in QR center: OpenTWQR brand or bank favicon. */
   logoType: QRLogoType;
-  /** Whether to show masked account number above the QR image. */
+  /** Whether to show the account number below the QR image. */
   showAccount: boolean;
   /** Whether to show the official bank name on the QR card. */
   showBankName: boolean;

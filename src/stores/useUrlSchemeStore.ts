@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { idbStorage } from './idbStorage';
 
 export interface BankUrlConfig {
+  /** 3-digit institution code (e.g. '808'). */
   bankCode: string;
   /** Primary transfer URL template with placeholders like {account}, {amount}, etc. */
   urlTemplate: string;
@@ -16,12 +17,11 @@ interface UrlSchemeState {
   configs: BankUrlConfig[];
   addConfig: (config: BankUrlConfig) => void;
   removeConfig: (bankCode: string) => void;
-  getConfig: (bankCode: string) => BankUrlConfig | undefined;
 }
 
 export const useUrlSchemeStore = create<UrlSchemeState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       configs: [],
       addConfig: (config) =>
         set((state) => ({
@@ -35,7 +35,6 @@ export const useUrlSchemeStore = create<UrlSchemeState>()(
         set((state) => ({
           configs: state.configs.filter((c) => c.bankCode !== bankCode),
         })),
-      getConfig: (bankCode) => get().configs.find((c) => c.bankCode === bankCode),
     }),
     {
       name: 'opentwqr-url-schemes',

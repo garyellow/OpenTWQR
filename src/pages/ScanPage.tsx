@@ -12,7 +12,7 @@ import { useLocaleStore } from '../stores/useLocaleStore';
 import { useUrlSchemeStore } from '../stores/useUrlSchemeStore';
 import { haptic } from '../utils/haptics';
 import { resolveIconSrc } from '../utils/favicon';
-import { buildBankUrl } from '../utils/urlScheme';
+import { buildBankUrl, templatePrefillsTransferData } from '../utils/urlScheme';
 import { Copy, Check, ScanLine, ExternalLink } from 'lucide-react';
 import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
 
@@ -21,10 +21,9 @@ import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
  *
  * 0. scanning=false (preloadedResult from Share Target) → jump to state 2–4
  * 1. scanning=true  → camera active
- * 2. scanning=false, parsed, transferAppUrl, showQR=false → ScanRedirectView
- * 3. scanning=false, parsed, transferAppUrl, showQR=true  → QRDisplay overlay (X → back to redirect)
- * 4. scanning=false, parsed, !transferAppUrl              → QRDisplay directly (hideClose, only rescan)
- * 5. scanning=false, !parsed                       → raw result card
+ * 2. scanning=false, parsed, showQR=false → ScanRedirectView (unified payment summary + optional transfer apps)
+ * 3. scanning=false, parsed, showQR=true  → QRDisplay overlay (X → back to payment summary)
+ * 4. scanning=false, !parsed              → raw result card
  *
  * Transient scan state lives in `useAppStore` so switching away and back
  * preserves the result until the user explicitly taps "重新掃描".
@@ -32,6 +31,7 @@ import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
 export const ScanPage = () => {
   const t = useLocaleStore((s) => s.t);
   const banks = useBanksStore((s) => s.banks);
+  const accounts = useAppStore((s) => s.accounts);
   const scanResult = useAppStore((s) => s.scanResult);
   const scanning = useAppStore((s) => s.isScanning);
   const setScanResult = useAppStore((s) => s.setScanResult);
@@ -68,6 +68,11 @@ export const ScanPage = () => {
     if (!effectiveScanResult) return null;
     return parseTWQR(effectiveScanResult);
   }, [effectiveScanResult]);
+
+  const hasSameBankAccount = useMemo(
+    () => Boolean(parsed && accounts.some((a) => a.bankCode === parsed.bankCode)),
+    [accounts, parsed],
+  );
 
   const handleScan = useCallback((value: string) => {
     haptic();
@@ -120,20 +125,22 @@ export const ScanPage = () => {
     for (const config of configs) {
       const configBank = bankByCode.get(config.bankCode);
       const isSameInstitution = config.bankCode === parsed.bankCode;
+      const displayName = configBank ? stripCompanySuffix(configBank.name) : config.bankCode;
+      const resolvedIcon = resolveIconSrc(configBank?.url);
 
       // sameInstitutionOnly: cross-institution → use fallback launch URL if available, otherwise skip
       if (config.sameInstitutionOnly && !isSameInstitution) {
         if (config.launchUrl) {
           entries.push({
             bankCode: config.bankCode,
-            bankName: configBank?.name || config.bankCode,
+            bankName: displayName,
             appUrl: config.launchUrl,
-            bankIconUrl: configBank?.url ? resolveIconSrc(configBank.url) : undefined,
+            bankIconUrl: resolvedIcon,
             isSameInstitution: false,
             launchOnly: true,
+            autoCopyAccount: true,
           });
         }
-        // No launchUrl → skip entirely
         continue;
       }
 
@@ -144,23 +151,25 @@ export const ScanPage = () => {
         amount: parsed.amount,
         note: parsed.note,
       });
+      const prefillsData = templatePrefillsTransferData(config.urlTemplate);
+
       entries.push({
         bankCode: config.bankCode,
-        bankName: configBank?.name || config.bankCode,
+        bankName: displayName,
         appUrl: url,
-        bankIconUrl: configBank?.url ? resolveIconSrc(configBank.url) : undefined,
+        bankIconUrl: resolvedIcon,
         isSameInstitution,
+        launchOnly: !prefillsData,
+        autoCopyAccount: !prefillsData,
       });
     }
 
-    // Sort: same institution first, then by bankCode
+    // Sort neutrally: matching recipient bank first (same-bank transfer), then by code
     return entries.sort((a, b) => {
       if (a.isSameInstitution !== b.isSameInstitution) return a.isSameInstitution ? -1 : 1;
       return a.bankCode.localeCompare(b.bankCode);
     });
   }, [configs, parsed, bankByCode]);
-
-  const hasPaymentApps = paymentApps.length > 0;
 
   /* ---------- Copy raw result ---------- */
   const handleCopyRaw = useCallback(async () => {
@@ -176,7 +185,6 @@ export const ScanPage = () => {
   }, [effectiveScanResult]);
 
   /* ---------- Shared QRDisplay props ---------- */
-  const transferAppUrl = hasPaymentApps ? paymentApps[0].appUrl : undefined;
   const qrDisplayProps = parsed && qrString ? {
     value: qrString,
     amount: parsed.amount,
@@ -277,33 +285,24 @@ export const ScanPage = () => {
             </div>
           )}
 
-          {/* TWQR with transfer apps → redirect view (unless QR overlay shown) */}
-          {parsed && hasPaymentApps && !showQR && (
+          {/* Unified TWQR payment summary view */}
+          {parsed && !showQR && (
             <ScanRedirectView
               parsed={parsed}
               bank={bank ?? null}
               bankIconUrl={bankIconUrl}
               paymentApps={paymentApps}
+              hasSameBankAccount={hasSameBankAccount}
               onShowQR={() => setShowQR(true)}
               onRescan={handleRescan}
             />
           )}
 
-          {/* TWQR with transfer apps + QR overlay — X closes overlay back to redirect view */}
-          {parsed && hasPaymentApps && showQR && qrDisplayProps && (
+          {/* QR overlay — X returns to payment summary view */}
+          {parsed && showQR && qrDisplayProps && (
             <QRDisplay
               {...qrDisplayProps}
               onClose={() => setShowQR(false)}
-              transferAppUrl={transferAppUrl}
-            />
-          )}
-
-          {/* TWQR without transfer apps → QRDisplay directly, no X, only rescan */}
-          {parsed && !hasPaymentApps && qrDisplayProps && (
-            <QRDisplay
-              {...qrDisplayProps}
-              onClose={handleRescan}
-              hideClose
             />
           )}
         </main>

@@ -22,7 +22,7 @@ export class WebCryptoUnavailableError extends Error {
   }
 }
 
-export const hasWebCrypto = (): boolean => (
+const hasWebCrypto = (): boolean => (
   typeof globalThis.crypto !== 'undefined' &&
   typeof globalThis.crypto.subtle !== 'undefined'
 );
@@ -60,7 +60,7 @@ export const fromBase64Url = (str: string): Uint8Array<ArrayBuffer> => {
 /* ------------------------------------------------------------------ */
 
 /** Extract a properly-typed ArrayBuffer from a Uint8Array (TS 5.7+ compat). */
-export const asBuffer = (data: Uint8Array): ArrayBuffer => {
+const asBuffer = (data: Uint8Array): ArrayBuffer => {
   const { buffer, byteOffset, byteLength } = data;
   if (byteOffset === 0 && byteLength === buffer.byteLength) return buffer as ArrayBuffer;
   return (buffer as ArrayBuffer).slice(byteOffset, byteOffset + byteLength);

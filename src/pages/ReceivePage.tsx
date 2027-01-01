@@ -4,7 +4,7 @@ import { AmountInput } from '../components/receive/AmountInput';
 import { QRDisplay, type QRDisplayCard } from '../components/receive/QRDisplay';
 import { AnimatedModal } from '../components/ui/AnimatedModal';
 import { generateTWQR, maskAccount, removeInvisibleChars, stripCompanySuffix } from '../utils/twqr';
-import { QrCode, StickyNote, UserPen, X, Download, Zap, BookOpen, Plus } from 'lucide-react';
+import { QrCode, StickyNote, X, Download, Zap, BookOpen, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
@@ -15,7 +15,6 @@ import { haptic } from '../utils/haptics';
 import { resolveIconSrc } from '../utils/favicon';
 import { QuickQRModal } from '../components/receive/QuickQRModal';
 import { generateId } from '../utils/generateId';
-import { useQRSettingsStore } from '../stores/useQRSettingsStore';
 import { formatBankCaption } from '../utils/accountPresentation';
 import { shouldAutoFocusTextInput } from '../utils/shouldAutoFocusTextInput';
 
@@ -29,15 +28,12 @@ export const ReceivePage = () => {
   const setAmount = useAppStore((s) => s.setReceiveAmount);
   const setNote = useAppStore((s) => s.setReceiveNote);
   const [showNoteInput, setShowNoteInput] = useState(false);
-  const [showMessageInput, setShowMessageInput] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const [showQuickAccess, setShowQuickAccess] = useState(false);
   const [showAccountPicker, setShowAccountPicker] = useState(false);
   const banks = useBanksStore((state) => state.banks);
   const t = useLocaleStore((s) => s.t);
   const navigate = useNavigate();
-  const customName = useQRSettingsStore((s) => s.customName);
-  const setCustomName = useQRSettingsStore((s) => s.setCustomName);
   const allowAutoFocus = useMemo(() => shouldAutoFocusTextInput(), []);
 
   const selectedAccount = useMemo(
@@ -168,10 +164,6 @@ export const ReceivePage = () => {
     navigate('/accounts', { viewTransition: true });
   }, [navigate]);
 
-  const handleManageAccountsFromQR = useCallback(() => {
-    navigate('/accounts', { viewTransition: true });
-  }, [navigate]);
-
   /* ---------- Desktop keyboard shortcuts ---------- */
   useEffect(() => {
     if (accounts.length === 0) return;
@@ -181,7 +173,7 @@ export const ReceivePage = () => {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
       // Enter — generate / show QR Code
-      if (e.key === 'Enter' && !showQR && !showNoteInput && !showMessageInput && !showQuickAccess && !showAccountPicker) {
+      if (e.key === 'Enter' && !showQR && !showNoteInput && !showQuickAccess && !showAccountPicker) {
         e.preventDefault();
         haptic();
         setShowQR(true);
@@ -190,12 +182,12 @@ export const ReceivePage = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [accounts.length, showQR, showNoteInput, showMessageInput, showQuickAccess, showAccountPicker]);
+  }, [accounts.length, showQR, showNoteInput, showQuickAccess, showAccountPicker]);
 
   /* ---------- Empty state ---------- */
   if (accounts.length === 0) {
     return (
-      <div className="min-h-app-screen flex flex-col items-center justify-center p-8 gap-6 bg-zinc-50 dark:bg-zinc-950">
+      <div className="min-h-app-screen flex flex-col items-center justify-center px-8 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+2rem)] gap-6 bg-zinc-50 dark:bg-zinc-950">
         <div className="w-24 h-24 rounded-2xl flex items-center justify-center border shadow-xs"
           style={{
             backgroundColor: 'var(--ca-10)',
@@ -238,7 +230,7 @@ export const ReceivePage = () => {
             className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 text-lg"
           >
             <Zap size={20} aria-hidden="true" />
-            {t.receive.quickAccess}
+            {t.receive.quickAccessShort}
           </button>
           <div className="relative flex items-center py-2">
             <div className="flex-1 border-t border-zinc-200 dark:border-zinc-800" />
@@ -249,16 +241,15 @@ export const ReceivePage = () => {
             type="button"
             onClick={() => {
               haptic();
-              const p = `(${t.receive.sampleLabel})`;
+              const prefix = `(${t.receive.sampleLabel})`;
               const samples = [
-                { bankCode: '700', accountNumber: '00100123456789', label: `${p} 中華郵政` },
-                { bankCode: '013', accountNumber: '1234567890',     label: `${p} 國泰世華` },
-                { bankCode: '822', accountNumber: '9876543210987654', label: `${p} 中國信託` },
-                { bankCode: '004', accountNumber: '00099876543210', label: `${p} 台灣銀行` },
-                { bankCode: '012', accountNumber: '5566112233',     label: `${p} 台北富邦` },
+                { bankCode: '004', accountNumber: '00099876543210' },
+                { bankCode: '700', accountNumber: '00100123456789' },
               ];
               for (const s of samples) {
-                addAccount({ id: generateId(), ...s });
+                const entry = bankByCode.get(s.bankCode);
+                const shortName = entry ? stripCompanySuffix(entry.name) : s.bankCode;
+                addAccount({ id: generateId(), ...s, label: `${prefix} ${shortName}` });
               }
             }}
             className="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100/60 dark:bg-zinc-800/40 border border-zinc-200/60 dark:border-zinc-700/40 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 text-base"
@@ -296,9 +287,10 @@ export const ReceivePage = () => {
             onClick={() => setShowQuickAccess(true)}
             aria-label={t.receive.quickAccess}
             title={t.receive.quickAccessDesc}
-            className="p-2.5 min-w-11 min-h-11 flex items-center justify-center rounded-full text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-10 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 action-transition shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
           >
-            <Zap size={20} aria-hidden="true" />
+            <Zap size={14} style={{ color: 'var(--ca)' }} aria-hidden="true" />
+            <span>{t.receive.quickAccessShort}</span>
           </button>
         </header>
 
@@ -328,10 +320,10 @@ export const ReceivePage = () => {
                 <AmountInput
                   value={amount}
                   onChange={setAmount}
-                  keyboardDisabled={showQR || showNoteInput || showMessageInput || showQuickAccess || showAccountPicker}
+                  keyboardDisabled={showQR || showNoteInput || showQuickAccess || showAccountPicker}
                 />
 
-                {/* Transaction note & personal message — two rows in a card */}
+                {/* Per-transaction transfer note */}
                 <div className="w-full px-6">
                   <div className="app-surface overflow-hidden shadow-xs">
                     <button
@@ -343,19 +335,9 @@ export const ReceivePage = () => {
                       <span className={`flex-1 text-left truncate ${note ? 'text-zinc-800 dark:text-zinc-100' : 'text-zinc-400 dark:text-zinc-500'}`} title={note ? `${t.qr.notePrefix}${note}` : undefined}>
                         {note ? `${t.qr.notePrefix}${note}` : t.receive.addNote}
                       </span>
-                      {note && <span className="text-xs text-zinc-400 dark:text-zinc-500 shrink-0">{note.length}/19</span>}
-                    </button>
-                    <div className="h-px bg-zinc-100 dark:bg-zinc-800 mx-4" aria-hidden="true" />
-                    <button
-                      type="button"
-                      onClick={() => setShowMessageInput(true)}
-                      className="flex items-center gap-2.5 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors py-3 px-4 min-h-11 w-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-                    >
-                      <UserPen size={15} aria-hidden="true" className="shrink-0 text-zinc-400 dark:text-zinc-500" />
-                      <span className={`flex-1 text-left truncate ${customName ? 'text-zinc-800 dark:text-zinc-100' : 'text-zinc-400 dark:text-zinc-500'}`} title={customName ? `${t.receive.messagePrefix}${customName}` : undefined}>
-                        {customName ? `${t.receive.messagePrefix}${customName}` : t.receive.addMessage}
+                      <span className="text-[11px] text-zinc-400 dark:text-zinc-500 shrink-0">
+                        {note ? `${note.length}/19` : t.receive.noteBadge}
                       </span>
-                      {customName && <span className="text-xs text-zinc-400 dark:text-zinc-500 shrink-0">{customName.length}/20</span>}
                     </button>
                   </div>
                 </div>
@@ -426,6 +408,9 @@ export const ReceivePage = () => {
                   {note.length}/19
                 </span>
               </div>
+              <p className="mt-2.5 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                {t.receive.noteCompatHint}
+              </p>
               <div className="flex gap-3 mt-4">
                 {note && (
                   <button
@@ -437,79 +422,6 @@ export const ReceivePage = () => {
                     className="flex-1 py-4 rounded-xl font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
                   >
                     {t.receive.clearNote}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={requestClose}
-                  className="flex-2 py-4 rounded-xl font-semibold btn-accent active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-                >
-                  {t.common.confirm}
-                </button>
-              </div>
-            </>
-          )}
-        </AnimatedModal>
-      )}
-
-      {/* Personal message modal — AnimatedModal */}
-      {showMessageInput && (
-        <AnimatedModal
-          onClose={() => setShowMessageInput(false)}
-          overlayClass="z-50"
-          cardClass="max-w-sm p-6"
-          ariaLabelledby="message-modal-title"
-        >
-          {(requestClose) => (
-            <>
-              <div className="flex items-center justify-between mb-5">
-                <h2 id="message-modal-title" className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                  {t.receive.messageTitle}
-                </h2>
-                <button
-                  type="button"
-                  onClick={requestClose}
-                  aria-label={t.common.close}
-                  className="p-2.5 -mr-2 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
-                >
-                  <X size={20} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  type="text"
-                  id="message-modal-input"
-                  name="personalMessage"
-                  aria-label={t.receive.messageTitle}
-                  value={customName}
-                  onChange={(e) => setCustomName(removeInvisibleChars(e.target.value).slice(0, 20))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      requestClose();
-                    }
-                  }}
-                  placeholder={t.receive.messagePlaceholder}
-                  autoFocus={allowAutoFocus}
-                  autoComplete="off"
-                  maxLength={20}
-                  className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-4 pr-14 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500 dark:text-zinc-400 pointer-events-none">
-                  {customName.length}/20
-                </span>
-              </div>
-              <div className="flex gap-3 mt-4">
-                {customName && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomName('');
-                      requestClose();
-                    }}
-                    className="flex-1 py-4 rounded-xl font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-                  >
-                    {t.receive.clearMessage}
                   </button>
                 )}
                 <button
@@ -539,7 +451,7 @@ export const ReceivePage = () => {
           cards={carouselCards}
           activeCardId={selectedAccount.id}
           onActiveCardChange={selectAccount}
-          onManageAccounts={handleManageAccountsFromQR}
+          onManageAccounts={handleManageAccounts}
         />
       )}
 

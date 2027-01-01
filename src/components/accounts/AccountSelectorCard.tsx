@@ -37,9 +37,9 @@ export const AccountSelectorCard = ({
   const shellClass = compact ? 'px-1.5 py-1.5' : 'px-2 py-2';
   const contentClass = compact
     ? 'gap-3 px-3 py-2.5'
-    : 'gap-4 px-4 py-3.5';
+    : 'gap-3 sm:gap-4 px-3 sm:px-4 py-3.5';
   const titleClass = compact ? 'text-sm' : 'text-base';
-  const subtitleClass = compact ? 'text-xs mt-0.5' : 'text-sm mt-0.5';
+  const subtitleClass = compact ? 'text-xs mt-0.5' : 'text-xs sm:text-sm mt-0.5';
   const captionClass = compact ? 'text-[11px] mt-1' : 'text-xs mt-1';
   const iconSize = compact ? 'sm' : 'md';
 
@@ -52,7 +52,7 @@ export const AccountSelectorCard = ({
           {title}
         </p>
         {subtitle && (
-          <p className={`truncate font-mono tracking-wider text-zinc-500 dark:text-zinc-400 ${subtitleClass}`}>
+          <p className={`truncate font-mono tracking-tight sm:tracking-wide text-zinc-500 dark:text-zinc-400 ${subtitleClass}`}>
             {subtitle}
           </p>
         )}

@@ -18,11 +18,11 @@ interface QRFullscreenProps {
   customName?: string;
   /** Whether to show bank name label from QR settings. */
   showBankName?: boolean;
-  /** Masked account number to show above QR if showAccount is true. */
+  /** Account number shown below QR if showAccount is true. */
   accountNumber?: string;
-  /** Bank code displayed alongside masked account. */
+  /** Bank code displayed alongside account number. */
   bankCode?: string;
-  /** Whether to show masked account number above QR. */
+  /** Whether to show account number below QR. */
   showAccount?: boolean;
   /** Whether to show revealed (unmasked) account number. */
   accountRevealed?: boolean;
@@ -33,7 +33,7 @@ interface QRFullscreenProps {
 }
 
 /**
- * Full-black QR Code view for in-store payments.
+ * Full-black QR Code view for face-to-face transfer scanning.
  * Includes Screen Wake Lock and landscape-aware sizing.
  */
 export const QRFullscreen = ({ value, amount, bankName, note, onExit, qrCenterImage, customName, showBankName, accountNumber, bankCode, showAccount, accountRevealed = false, dotStyle = 'square', eyeStyle = 'square' }: QRFullscreenProps) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type AnimationEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import { Check, Settings2, X } from 'lucide-react';
 import { haptic } from '../../utils/haptics';
 import { useDelayedClose } from '../../hooks/useDelayedClose';
@@ -6,7 +6,7 @@ import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useScrollLock } from '../../hooks/useScrollLock';
 import { BankIcon } from './BankIcon';
 
-export interface AccountPickerOption {
+interface AccountPickerOption {
   id: string;
   title: string;
   subtitle?: string;
@@ -74,10 +74,6 @@ export const AccountPickerSheet = ({
     requestClose(() => onSelect(id));
   };
 
-  const handleSheetAnimationEnd = (event: AnimationEvent<HTMLDivElement>) => {
-    onAnimationEnd(event);
-  };
-
   return (
     <div className="fixed inset-0 z-90">
       <div
@@ -100,7 +96,7 @@ export const AccountPickerSheet = ({
               ? 'animate-out fade-out slide-out-to-bottom-4 duration-150'
               : 'animate-in fade-in slide-in-from-bottom-4 duration-200'
           }`}
-          onAnimationEnd={handleSheetAnimationEnd}
+          onAnimationEnd={onAnimationEnd}
         >
           <div className="flex justify-center px-5 pt-3">
             <div className="h-1.5 w-12 rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden="true" />

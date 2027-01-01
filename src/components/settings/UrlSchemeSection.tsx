@@ -16,7 +16,7 @@ export const UrlSchemeSection = () => {
   return (
     <div>
       <div className="flex items-center gap-2 px-1 mb-3">
-        <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+        <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 tracking-wider">
           {t.urlScheme.sectionTitle}
         </h2>
         <InfoTip variant="info" title={t.urlScheme.infoTitle} content={t.urlScheme.infoDesc} size={13} />

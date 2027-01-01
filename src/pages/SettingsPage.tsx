@@ -1,6 +1,7 @@
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { LanguageToggle } from '../components/ui/LanguageToggle';
-import { PersonalizationSection } from '../components/settings/PersonalizationSection';
+import { AppearanceSection } from '../components/settings/AppearanceSection';
+import { SecuritySection } from '../components/settings/SecuritySection';
 import { UrlSchemeSection } from '../components/settings/UrlSchemeSection';
 import { BackupSection } from '../components/settings/BackupSection';
 import { AboutSection } from '../components/settings/AboutSection';
@@ -33,9 +34,10 @@ export const SettingsPage = () => {
       {/* Content */}
       <main id="settings-main" className="flex-1 px-6 py-5 max-w-md lg:max-w-lg mx-auto w-full">
         <div className="space-y-8 pb-8">
-          <PersonalizationSection />
-          <UrlSchemeSection />
+          <AppearanceSection />
+          <SecuritySection />
           <BackupSection />
+          <UrlSchemeSection />
           <AboutSection />
           <DangerSection />
         </div>

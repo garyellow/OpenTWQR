@@ -4,7 +4,7 @@ import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { BankIcon } from '../components/accounts/BankIcon';
 import { resolveIconSrc } from '../utils/favicon';
-import { formatCurrency } from '../utils/twqr';
+import { formatCurrency, stripCompanySuffix } from '../utils/twqr';
 import { haptic } from '../utils/haptics';
 import { UserPlus, CreditCard, Banknote, StickyNote } from 'lucide-react';
 
@@ -121,7 +121,7 @@ export const SharePage = () => {
             <BankIcon iconUrl={bankIconUrl} bankCode={parsed.bankCode} size="md" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-zinc-900 dark:text-zinc-100 text-base truncate">
-                {bank?.name || `${t.scan.unknownBank} (${parsed.bankCode})`}
+                {bank ? stripCompanySuffix(bank.name) : `${t.scan.unknownBank} (${parsed.bankCode})`}
               </p>
               <p className="text-sm text-zinc-500 dark:text-zinc-400 font-mono tracking-wide mt-0.5">
                 {parsed.accountNumber}

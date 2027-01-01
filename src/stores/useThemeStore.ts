@@ -59,16 +59,12 @@ export const applyAccentHue = (hue: number, animate = false) => {
     }, 500);
   }
   root.style.setProperty('--accent-hue', String(hue));
-  // Light mode accent colors (@property-typed for smooth interpolation)
   root.style.setProperty('--accent', `oklch(55% 0.15 ${hue})`);
   root.style.setProperty('--accent-hover', `oklch(48% 0.15 ${hue})`);
   root.style.setProperty('--accent-light', `oklch(95% 0.04 ${hue})`);
-  root.style.setProperty('--accent-subtle', `oklch(90% 0.06 ${hue})`);
-  // Dark mode accent colors
   root.style.setProperty('--accent-dark', `oklch(75% 0.12 ${hue})`);
   root.style.setProperty('--accent-dark-hover', `oklch(80% 0.12 ${hue})`);
   root.style.setProperty('--accent-dark-light', `oklch(25% 0.04 ${hue})`);
-  root.style.setProperty('--accent-dark-subtle', `oklch(30% 0.06 ${hue})`);
 };
 
 export const applyTheme = (mode: ThemeMode) => {

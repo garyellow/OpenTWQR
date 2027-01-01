@@ -2,17 +2,17 @@ import { useState, useCallback, useMemo } from 'react';
 import { useUrlSchemeStore } from '../stores/useUrlSchemeStore';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
+import { BankIcon } from '../components/accounts/BankIcon';
 import { AnimatedModal } from '../components/ui/AnimatedModal';
-import { ArrowLeft, Plus, Link2, ChevronRight, Trash2, FlaskConical, Building2, X, CircleHelp, Smartphone, FileText } from 'lucide-react';
+import { ArrowLeft, Plus, ChevronRight, Trash2, FlaskConical, Building2, X, CircleHelp, Smartphone, FileText, Link2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { haptic } from '../utils/haptics';
 import { buildBankUrl, isAndroid } from '../utils/urlScheme';
-import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
+import { stripCompanySuffix } from '../utils/twqr';
 
 /**
  * Full-page management screen for transfer app integrations.
- * Mirrors AccountsPage patterns: sticky header, sorted list, modals for add/edit/delete.
- * Accessed from Settings → "轉帳 App 連動" row.
+ * Accessed from Settings → Advanced → "轉帳 App 連動".
  */
 export const PaymentLinksPage = () => {
   const t = useLocaleStore((s) => s.t);
@@ -30,30 +30,34 @@ export const PaymentLinksPage = () => {
   const [showGuide, setShowGuide] = useState(false);
   const [guideTab, setGuideTab] = useState<'intent' | 'manifest'>('intent');
   const android = useMemo(() => isAndroid(), []);
-  const requestReturnToSettings = useHistoryDismissState({
-    active: true,
-    onDismiss: () => {
-      navigate('/settings', { replace: true, viewTransition: true });
-    },
-  });
+
+  const bankByCode = useMemo(
+    () => new Map(banks.map((b) => [b.code, b])),
+    [banks],
+  );
 
   const sortedConfigs = useMemo(
     () => [...configs].sort((a, b) => a.bankCode.localeCompare(b.bankCode)),
     [configs],
   );
 
+  const getConfigDisplayName = useCallback((bankCode: string) => {
+    const bank = bankByCode.get(bankCode);
+    return bank ? stripCompanySuffix(bank.name) : bankCode;
+  }, [bankByCode]);
+
   const deletingConfig = deletingBankCode
     ? configs.find((c) => c.bankCode === deletingBankCode)
     : null;
-  const deletingBank = deletingConfig
-    ? banks.find((b) => b.code === deletingConfig.bankCode)
+  const deletingName = deletingConfig
+    ? getConfigDisplayName(deletingConfig.bankCode)
     : null;
 
   const testingConfig = testingBankCode
     ? configs.find((c) => c.bankCode === testingBankCode)
     : null;
-  const testingBank = testingConfig
-    ? banks.find((b) => b.code === testingConfig.bankCode)
+  const testingName = testingConfig
+    ? getConfigDisplayName(testingConfig.bankCode)
     : null;
 
   /** Build the test URL from user-provided data — account is optional */
@@ -69,8 +73,8 @@ export const PaymentLinksPage = () => {
   }, [testingConfig, testBankCode, testAccount, testAmount, testNote]);
 
   const goBack = useCallback(() => {
-    requestReturnToSettings();
-  }, [requestReturnToSettings]);
+    navigate('/settings', { viewTransition: true });
+  }, [navigate]);
 
   return (
     <div className="min-h-app-screen flex flex-col px-safe bg-zinc-50 dark:bg-zinc-950 pb-safe">
@@ -131,23 +135,16 @@ export const PaymentLinksPage = () => {
 
       {/* Content */}
       <main id="payment-links-main" className="flex-1 px-6 py-5 max-w-md lg:max-w-lg mx-auto w-full">
-        {configs.length === 0 ? (
-          /* Empty state — mirrors AccountsPage */
-          <div className="flex flex-col items-center justify-center py-24 text-center gap-6">
-            <div
-              className="w-24 h-24 rounded-2xl border flex items-center justify-center shadow-xs"
-              style={{
-                backgroundColor: 'var(--ca-10)',
-                borderColor: 'var(--ca-15)',
-              }}
-            >
-              <Link2 size={48} style={{ color: 'var(--ca)' }} aria-hidden="true" />
+        {sortedConfigs.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center gap-5">
+            <div className="w-20 h-20 rounded-2xl bg-white dark:bg-zinc-900 text-zinc-300 dark:text-zinc-700 border border-zinc-200/50 dark:border-zinc-800/50 flex items-center justify-center shadow-xs">
+              <Link2 size={36} aria-hidden="true" />
             </div>
-            <div className="space-y-2">
-              <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 text-balance">
+            <div className="space-y-2 max-w-72">
+              <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                 {t.urlScheme.emptyTitle}
               </h2>
-              <p className="text-zinc-500 dark:text-zinc-400 max-w-65 mx-auto leading-relaxed text-pretty">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed text-pretty">
                 {t.urlScheme.emptyHint}
               </p>
             </div>
@@ -160,17 +157,22 @@ export const PaymentLinksPage = () => {
                   state: { fallbackTo: '/settings/payment-links' },
                 });
               }}
-              className="w-full max-w-72 py-4 btn-accent font-semibold rounded-xl active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950 mt-4"
+              className="w-full max-w-72 flex items-center justify-center gap-2 py-4 btn-accent font-semibold rounded-xl active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
             >
+              <Plus size={18} aria-hidden="true" />
               {t.urlScheme.addBank}
             </button>
           </div>
         ) : (
-          /* Config list — row style sorted by bankCode */
-          <div className="space-y-8 pb-24">
+        <div className="space-y-6 pb-24">
+          <section className="space-y-3">
+            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 tracking-wider px-1">
+              {t.urlScheme.configuredTitle}
+            </h2>
             <div className="app-surface overflow-hidden shadow-xs divide-y divide-zinc-100 dark:divide-zinc-800/50">
               {sortedConfigs.map((config) => {
-                const bank = banks.find((b) => b.code === config.bankCode);
+                const bank = bankByCode.get(config.bankCode);
+                const displayName = getConfigDisplayName(config.bankCode);
                 return (
                   <div key={config.bankCode} className="flex items-stretch">
                     {/* Row — tap to edit */}
@@ -185,91 +187,91 @@ export const PaymentLinksPage = () => {
                       }}
                       className="flex-1 flex items-center gap-3 p-4 min-w-0 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
                     >
-                      <div
-                        className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: 'var(--ca-12)' }}
-                      >
-                        <Link2
-                          size={18}
-                          style={{ color: 'var(--ca)' }}
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm truncate">
-                          {bank?.name || config.bankCode}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5 mt-1.5">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-                            {config.sameInstitutionOnly ? t.urlScheme.sameInstitutionBadge : t.urlScheme.allInstitutionsBadge}
-                          </span>
-                          {config.launchUrl && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                              {t.urlScheme.launchUrlBadge}
+                      <BankIcon
+                        bankUrl={bank?.url}
+                        bankCode={config.bankCode}
+                        size="sm"
+                      />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm truncate">
+                            {displayName}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5 mt-1">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                              {config.sameInstitutionOnly
+                                ? t.urlScheme.sameInstitutionBadge
+                                : t.urlScheme.allInstitutionsBadge}
                             </span>
+                            {config.launchUrl && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                                {t.urlScheme.launchUrlBadge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-1.5 font-mono">
+                            {config.urlTemplate}
+                          </p>
+                          {config.sameInstitutionOnly && !config.launchUrl && (
+                            <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1 font-medium truncate">
+                              {t.urlScheme.sameInstitutionNoFallbackHint}
+                            </p>
                           )}
                         </div>
-                        <p className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-2 font-medium uppercase tracking-wide">
-                          {t.urlScheme.transferUrlLabelShort}
-                        </p>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5 font-mono">
-                          {config.urlTemplate}
-                        </p>
-                        {config.launchUrl && (
-                          <>
-                            <p className="text-[10px] text-zinc-400 dark:text-zinc-500 mt-2 font-medium uppercase tracking-wide">
-                              {t.urlScheme.launchUrlLabelShort}
-                            </p>
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5 font-mono">
-                              {config.launchUrl}
-                            </p>
-                          </>
-                        )}
-                        {config.sameInstitutionOnly && !config.launchUrl && (
-                          <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-2 font-medium truncate">
-                            {t.urlScheme.sameInstitutionNoFallbackHint}
-                          </p>
-                        )}
-                      </div>
-                      <ChevronRight size={16} className="text-zinc-400 dark:text-zinc-600 shrink-0" aria-hidden="true" />
-                    </button>
+                        <ChevronRight size={16} className="text-zinc-400 dark:text-zinc-600 shrink-0" aria-hidden="true" />
+                      </button>
 
-                    {/* Test & Delete buttons */}
-                    <div className="border-l border-zinc-100 dark:border-zinc-800/50 flex items-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          haptic();
-                          setTestBankCode('');
-                          setTestAccount('');
-                          setTestAmount('');
-                          setTestNote('');
-                          setTestingBankCode(config.bankCode);
-                        }}
-                        aria-label={t.urlScheme.testLabel}
-                        title={t.urlScheme.testLabel}
-                        className="p-4 text-zinc-400 hover:text-amber-500 dark:hover:text-amber-400 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500"
-                      >
-                        <FlaskConical size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          haptic();
-                          setDeletingBankCode(config.bankCode);
-                        }}
-                        aria-label={t.common.delete}
-                        title={t.common.delete}
-                        className="p-4 text-zinc-400 hover:text-red-500 dark:hover:text-red-400 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
+                      {/* Test & Delete buttons */}
+                      <div className="border-l border-zinc-100 dark:border-zinc-800/50 flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptic();
+                            setTestBankCode('');
+                            setTestAccount('');
+                            setTestAmount('');
+                            setTestNote('');
+                            setTestingBankCode(config.bankCode);
+                          }}
+                          aria-label={t.urlScheme.testLabel}
+                          title={t.urlScheme.testLabel}
+                          className="p-3.5 text-zinc-400 hover:text-amber-500 dark:hover:text-amber-400 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500"
+                        >
+                          <FlaskConical size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptic();
+                            setDeletingBankCode(config.bankCode);
+                          }}
+                          aria-label={t.common.delete}
+                          title={t.common.delete}
+                          className="p-3.5 text-zinc-400 hover:text-red-500 dark:hover:text-red-400 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
+                  );
               })}
             </div>
-          </div>
+          </section>
+
+          <button
+            type="button"
+            onClick={() => {
+              haptic();
+              navigate('/settings/payment-links/new', {
+                viewTransition: true,
+                state: { fallbackTo: '/settings/payment-links' },
+              });
+            }}
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-white dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+          >
+            <Plus size={16} aria-hidden="true" />
+            {t.urlScheme.addBank}
+          </button>
+        </div>
         )}
       </main>
 
@@ -301,7 +303,7 @@ export const PaymentLinksPage = () => {
               </p>
               <div className="mt-6 text-sm text-zinc-600 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-800/60 rounded-xl px-4 py-3 break-all border border-zinc-200/50 dark:border-zinc-700/50 text-center space-y-1">
                 <p className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {deletingBank?.name || deletingConfig.bankCode}
+                  {deletingName}
                 </p>
                 <p className="font-mono text-xs">{deletingConfig.urlTemplate}</p>
               </div>
@@ -379,10 +381,10 @@ export const PaymentLinksPage = () => {
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
-                      {testingBank?.name || testingConfig.bankCode}
+                      {testingName}
                     </p>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono mt-0.5">
-                      {t.urlScheme.phBankCode}：{testingConfig.bankCode}
+                      {t.urlScheme.phBankCode}: {testingConfig.bankCode}
                     </p>
                   </div>
                 </div>

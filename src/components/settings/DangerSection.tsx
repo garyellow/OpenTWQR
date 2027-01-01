@@ -34,15 +34,10 @@ export const DangerSection = () => {
       clearLastActiveTimestamp(),
     ]);
 
-    // Also clear standalone & legacy localStorage keys
     try {
-      localStorage.removeItem('opentwqr-onboarding-done');
       localStorage.removeItem('opentwqr-install-dismissed');
-      localStorage.removeItem('opentwqr-last-backup');
-      localStorage.removeItem('opentwqr-backup-reminder-snoozed');
     } catch { /* noop */ }
 
-    // Reload the page to reinitialize everything
     window.location.reload();
   }, []);
 

@@ -99,7 +99,7 @@ export interface ExportOptions {
   paymentLinks?: BankUrlConfig[];
 }
 
-export type ExportResult =
+type ExportResult =
   | { ok: true; data: string }
   | { ok: false; error: 'encrypt-failed' | 'empty' | 'unsupported-browser' };
 
@@ -194,7 +194,7 @@ export const exportBackup = async (
 /*  Import                                                             */
 /* ------------------------------------------------------------------ */
 
-export type ImportResult =
+type ImportResult =
   | { ok: true; accounts?: BankAccount[]; style?: BackupStyle; preferences?: BackupPreferences; paymentLinks?: BankUrlConfig[] }
   | { ok: false; error: 'invalid' | 'need-password' | 'wrong-password' | 'decrypt-error' | 'unsupported-browser' };
 
@@ -407,7 +407,6 @@ function validateStyle(raw: unknown): BackupStyle | undefined {
         customName: q.customName,
         dotStyle: q.dotStyle as QRDotStyle,
         eyeStyle: q.eyeStyle as QREyeStyle,
-        // errorLevel removed — now derived automatically from logo presence
       };
       hasAny = true;
     }
@@ -457,18 +456,19 @@ function validatePaymentLinks(raw: unknown): BankUrlConfig[] | undefined {
       typeof (c as Record<string, unknown>).urlTemplate === 'string' &&
       /^\d{3}$/.test((c as Record<string, unknown>).bankCode as string)
     ) {
-      const template = (c as Record<string, unknown>).urlTemplate as string;
+      const record = c as Record<string, unknown>;
+      const template = record.urlTemplate as string;
       // Block dangerous URL schemes that could execute code
       if (/^\s*(javascript|data|vbscript):/i.test(template)) continue;
       const entry: BankUrlConfig = {
-        bankCode: (c as Record<string, unknown>).bankCode as string,
+        bankCode: record.bankCode as string,
         urlTemplate: template,
       };
-      if ((c as Record<string, unknown>).sameInstitutionOnly === true) {
+      if (record.sameInstitutionOnly === true) {
         entry.sameInstitutionOnly = true;
       }
-      if (typeof (c as Record<string, unknown>).launchUrl === 'string') {
-        const launchUrl = (c as Record<string, unknown>).launchUrl as string;
+      if (typeof record.launchUrl === 'string') {
+        const launchUrl = record.launchUrl;
         if (!/^\s*(javascript|data|vbscript):/i.test(launchUrl)) {
           entry.launchUrl = launchUrl;
         }

@@ -46,9 +46,6 @@ interface QRDisplayProps {
   onRescan?: () => void;
   /** Override the modal header title (defaults to t.qr.title). */
   title?: string;
-  /** When true, hides the X close button and disables backdrop-click-to-close.
-   *  Used when QRDisplay is the primary scan result view (no underlying content). */
-  hideClose?: boolean;
   /** Optional full card list for a native scroll-snap carousel. */
   cards?: QRDisplayCard[];
   /** Active card id used to seed / sync the visible carousel state. */
@@ -73,7 +70,6 @@ export const QRDisplay = ({
   transferAppUrl,
   onRescan,
   title,
-  hideClose = false,
   cards,
   activeCardId,
   onActiveCardChange,
@@ -118,7 +114,6 @@ export const QRDisplay = ({
   const [showAccountPicker, setShowAccountPicker] = useState(false);
   const shareMenu = useAnimatedToggle({ historyBack: true });
   const linkSettingsToggle = useAnimatedToggle({ historyBack: true });
-  const [linkAction, setLinkAction] = useState<'copy' | 'share'>('copy');
   const [linkExpiry, setLinkExpiry] = useState<ExpiryOption>(0);
   const [linkPassword, setLinkPassword] = useState('');
   const [isEncrypting, setIsEncrypting] = useState(false);
@@ -155,7 +150,6 @@ export const QRDisplay = ({
   const currentValue = currentCard?.value ?? value;
   const currentBankName = currentCard?.bankName;
   const currentBankCode = currentCard?.bankCode;
-  const currentTransferAppUrl = transferAppUrl;
   const currentAccountNumber = currentCard?.accountNumber;
   const currentShareData = currentCard?.shareData ?? shareData;
   const currentCenterImage = currentCard ? centerImagesByCardId[currentCard.id] : defaultCenterImage;
@@ -219,8 +213,8 @@ export const QRDisplay = ({
     bankLine: showBankNameSetting && currentBankName && currentBankCode
       ? `(${currentBankCode}) ${currentBankName}`
       : undefined,
-    accountLine: currentAccountNumber
-      ? (accountRevealed ? currentAccountNumber : '')
+    accountLine: currentAccountNumber && accountRevealed
+      ? currentAccountNumber
       : undefined,
   }), [accountRevealed, currentAccountNumber, currentBankCode, currentBankName, showBankNameSetting, trimmedCustomName]);
 
@@ -330,19 +324,57 @@ export const QRDisplay = ({
 
   /* --- Share menu actions --- */
 
+  const handleCopyTransferText = useCallback(async () => {
+    if (!currentAccountNumber) return;
+    const bankHeader = formatBankCaption(currentBankName, currentBankCode) || currentBankCode || '';
+    const lines = [
+      ...(bankHeader ? [bankHeader] : []),
+      `${t.share.textAccountLabel}${currentAccountNumber}`,
+      ...(amount != null && amount > 0 ? [`${t.share.textAmountLabel}${formatCurrency(amount)}`] : []),
+      ...(note ? [`${t.share.textNoteLabel}${note}`] : []),
+    ];
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      showFeedback(t.share.copiedText);
+    } catch {
+      showFeedback(t.qr.copyFailed);
+    }
+    shareMenu.close();
+  }, [amount, currentAccountNumber, currentBankCode, currentBankName, note, shareMenu, showFeedback, t]);
+
+  const handleQuickLink = useCallback(async (action: 'copy' | 'share') => {
+    if (!currentShareData) return;
+    shareMenu.close();
+    setIsEncrypting(true);
+    try {
+      const url = await buildShareUrl(currentShareData, { expiry: 0, password: '' });
+      if (action === 'copy') {
+        await copyToClipboard(url);
+      } else {
+        await shareViaSystem(url);
+      }
+    } catch (err) {
+      showFeedback(
+        err instanceof WebCryptoUnavailableError
+          ? t.linkSettings.unsupportedBrowser
+          : t.linkSettings.createFailed,
+      );
+    }
+    setIsEncrypting(false);
+  }, [copyToClipboard, currentShareData, shareMenu, shareViaSystem, showFeedback, t]);
+
   const handleCopyLink = useCallback(() => {
-    shareMenu.close(() => {
-      setLinkAction('copy');
-      setLinkExpiry(0);
-      setLinkPassword('');
-      linkSettingsToggle.open();
-    });
-  }, [shareMenu, linkSettingsToggle]);
+    void handleQuickLink('copy');
+  }, [handleQuickLink]);
 
   const handleShareLink = useCallback(() => {
+    void handleQuickLink('share');
+  }, [handleQuickLink]);
+
+  const handleProtectedLink = useCallback(() => {
     shareMenu.close(() => {
-      setLinkAction('share');
-      setLinkExpiry(0);
+      setLinkExpiry(3600);
       setLinkPassword('');
       linkSettingsToggle.open();
     });
@@ -409,11 +441,7 @@ export const QRDisplay = ({
     setIsEncrypting(true);
     try {
       const url = await buildShareUrl(currentShareData, { expiry: linkExpiry, password: linkPassword });
-      if (linkAction === 'copy') {
-        await copyToClipboard(url);
-      } else {
-        await shareViaSystem(url);
-      }
+      await copyToClipboard(url);
     } catch (err) {
       showFeedback(
         err instanceof WebCryptoUnavailableError
@@ -423,7 +451,7 @@ export const QRDisplay = ({
     }
     setIsEncrypting(false);
     linkSettingsToggle.close();
-  }, [currentShareData, linkExpiry, linkPassword, linkAction, copyToClipboard, shareViaSystem, showFeedback, linkSettingsToggle, t]);
+  }, [currentShareData, linkExpiry, linkPassword, copyToClipboard, showFeedback, linkSettingsToggle, t]);
 
   const accountActionButtonClass =
     'flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-60 disabled:cursor-default disabled:hover:bg-zinc-50 disabled:dark:hover:bg-zinc-900/70';
@@ -499,7 +527,10 @@ export const QRDisplay = ({
     );
   };
 
-  const showStaticFooter = Boolean(currentTransferAppUrl || !isSharedView || onRescan || feedback);
+  const showStaticFooter = Boolean(
+    currentAccountNumber || currentBankName || transferAppUrl || !isSharedView || onRescan || feedback,
+  );
+  const canOpenAccountPicker = !isSharedView && (canSwitch || Boolean(onManageAccounts));
 
   const renderStaticFooter = () => {
     if (!showStaticFooter) return null;
@@ -527,8 +558,9 @@ export const QRDisplay = ({
           caption={formatBankCaption(currentBankName, currentBankCode)}
           bankCode={currentBankCode ?? '—'}
           iconUrl={currentCard?.bankIconUrl}
-          onClick={() => setShowAccountPicker(true)}
-          buttonLabel={t.accountPicker.openLabel}
+          onClick={canOpenAccountPicker ? () => setShowAccountPicker(true) : undefined}
+          buttonLabel={canOpenAccountPicker ? t.accountPicker.openLabel : undefined}
+          showDisclosure={canOpenAccountPicker}
           compact
         />
 
@@ -543,8 +575,8 @@ export const QRDisplay = ({
               className={accountActionButtonClass}
             >
               {accountRevealed
-                ? <Eye size={18} aria-hidden="true" />
-                : <EyeOff size={18} aria-hidden="true" />}
+                ? <EyeOff size={18} aria-hidden="true" />
+                : <Eye size={18} aria-hidden="true" />}
               <span className="truncate">{accountRevealed ? t.qr.hideAccount : t.qr.revealAccount}</span>
             </button>
             <button
@@ -560,10 +592,10 @@ export const QRDisplay = ({
           </div>
         )}
 
-        {currentTransferAppUrl && (
+        {transferAppUrl && (
           <a
-            href={currentTransferAppUrl}
-            {...(isIntentUrl(currentTransferAppUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
+            href={transferAppUrl}
+            {...(isIntentUrl(transferAppUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
             onClick={() => haptic()}
             className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
           >
@@ -577,7 +609,7 @@ export const QRDisplay = ({
             type="button"
             onClick={() => shareMenu.open()}
             className={`w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl active:scale-98 action-transition font-semibold focus-visible:outline-hidden focus-visible:ring-2 ${
-              currentTransferAppUrl
+              transferAppUrl
                 ? 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100'
                 : 'btn-accent shadow-xs focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950'
             }`}
@@ -613,7 +645,7 @@ export const QRDisplay = ({
           className={`absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm motion-reduce:animate-none ${
             isClosing ? 'animate-out fade-out duration-150' : 'animate-in fade-in duration-200'
           }`}
-          onClick={hideClose ? undefined : requestClose}
+          onClick={requestClose}
           aria-hidden="true"
         />
 
@@ -642,16 +674,14 @@ export const QRDisplay = ({
                       )}
                     </div>
                   </div>
-                  {!hideClose && (
-                    <button
-                      type="button"
-                      onClick={requestClose}
-                      aria-label={t.common.close}
-                      className="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-full p-2.5 text-zinc-400 transition-colors hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800"
-                    >
-                      <X size={20} aria-hidden="true" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={requestClose}
+                    aria-label={t.common.close}
+                    className="-mr-2 flex min-h-11 min-w-11 items-center justify-center rounded-full p-2.5 text-zinc-400 transition-colors hover:text-zinc-700 hover:bg-zinc-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <X size={20} aria-hidden="true" />
+                  </button>
                 </div>
               </div>
 
@@ -737,8 +767,10 @@ export const QRDisplay = ({
           isClosing={shareMenu.isClosing}
           onClose={() => shareMenu.close()}
           onAnimationEnd={shareMenu.onAnimationEnd}
+          onCopyTransferText={currentAccountNumber ? handleCopyTransferText : undefined}
           onCopyLink={handleCopyLink}
           onShareLink={handleShareLink}
+          onProtectedLink={handleProtectedLink}
           onCopyImage={supportsClipboardWrite ? handleCopyImage : undefined}
           onShareImage={handleShareImage}
           onDownloadImage={handleDownloadImage}
@@ -751,7 +783,6 @@ export const QRDisplay = ({
           isClosing={linkSettingsToggle.isClosing}
           onClose={() => !isEncrypting && linkSettingsToggle.close()}
           onAnimationEnd={linkSettingsToggle.onAnimationEnd}
-          action={linkAction}
           expiry={linkExpiry}
           setExpiry={setLinkExpiry}
           password={linkPassword}

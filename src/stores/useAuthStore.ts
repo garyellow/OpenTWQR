@@ -70,7 +70,7 @@ export const useAuthStore = create<AuthState>()(
       isEnabled: false,
       credentialId: null,
       lockTimeout: 30_000,
-      privacyBlurEnabled: true,
+      privacyBlurEnabled: false,
       isHydrated: false,
       isUnlocked: false,
 
