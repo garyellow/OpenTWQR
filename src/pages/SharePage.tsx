@@ -4,7 +4,7 @@ import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { BankIcon } from '../components/accounts/BankIcon';
 import { resolveIconSrc } from '../utils/favicon';
-import { formatCurrency, stripCompanySuffix } from '../utils/twqr';
+import { formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../utils/twqr';
 import { haptic } from '../utils/haptics';
 import { UserPlus, CreditCard, Banknote, StickyNote } from 'lucide-react';
 
@@ -120,11 +120,16 @@ export const SharePage = () => {
           <div className="flex items-center gap-3.5 mb-4">
             <BankIcon iconUrl={bankIconUrl} bankCode={parsed.bankCode} size="md" />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-zinc-900 dark:text-zinc-100 text-base truncate">
-                {bank ? stripCompanySuffix(bank.name) : `${t.scan.unknownBank} (${parsed.bankCode})`}
-              </p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 font-mono tracking-wide mt-0.5">
-                {parsed.accountNumber}
+              <div className="flex items-center gap-2 min-w-0">
+                <p className="font-semibold text-zinc-900 dark:text-zinc-100 text-base truncate">
+                  {bank ? stripCompanySuffix(bank.name) : `${t.scan.unknownBank} (${parsed.bankCode})`}
+                </p>
+                <span className="text-xs font-mono font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded-md shrink-0">
+                  {parsed.bankCode}
+                </span>
+              </div>
+              <p className="text-sm text-zinc-600 dark:text-zinc-300 font-mono tracking-wide mt-1">
+                {formatAccountDisplay(parsed.accountNumber)}
               </p>
             </div>
           </div>

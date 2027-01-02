@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { AlertCircle, CameraOff, ImagePlus, Zap, ZapOff } from 'lucide-react';
+import { AlertCircle, CameraOff, Flashlight, FlashlightOff, ImagePlus } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 
 interface QRScannerProps {
@@ -473,10 +473,15 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
           <button
             type="button"
             onClick={toggleTorch}
-            className="p-3.5 min-h-12 min-w-12 flex items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md border border-white/15 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/80"
+            aria-pressed={torchOn}
+            className={`p-3.5 min-h-12 min-w-12 flex items-center justify-center rounded-full backdrop-blur-md border active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/80 ${
+              torchOn
+                ? 'bg-white text-zinc-900 border-white shadow-lg'
+                : 'bg-black/50 text-white border-white/15'
+            }`}
             aria-label={torchOn ? t.scan.torchOff : t.scan.torchOn}
           >
-            {torchOn ? <ZapOff size={20} aria-hidden="true" /> : <Zap size={20} aria-hidden="true" />}
+            {torchOn ? <FlashlightOff size={20} aria-hidden="true" /> : <Flashlight size={20} aria-hidden="true" />}
           </button>
         )}
         <label className="inline-flex items-center gap-2 px-5 py-3 min-h-12 rounded-full bg-black/50 text-white text-sm font-medium backdrop-blur-md border border-white/15 cursor-pointer active:scale-95 action-transition focus-within:outline-hidden focus-within:ring-2 focus-within:ring-white/80">

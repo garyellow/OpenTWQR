@@ -34,10 +34,10 @@ export const AccountSelectorCard = ({
   showDisclosure,
 }: AccountSelectorCardProps) => {
   const shouldShowDisclosure = showDisclosure ?? Boolean(onClick);
-  const shellClass = compact ? 'px-1.5 py-1.5' : 'px-2 py-2';
+  const shellClass = compact ? 'px-1.5 py-1.5' : 'px-2 py-2 [@media(max-height:720px)]:px-1.5 [@media(max-height:720px)]:py-1.5';
   const contentClass = compact
     ? 'gap-3 px-3 py-2.5'
-    : 'gap-3 sm:gap-4 px-3 sm:px-4 py-3.5';
+    : 'gap-3 sm:gap-4 px-3 sm:px-4 py-3.5 [@media(max-height:720px)]:py-2.5';
   const titleClass = compact ? 'text-sm' : 'text-base';
   const subtitleClass = compact ? 'text-xs mt-0.5' : 'text-xs sm:text-sm mt-0.5';
   const captionClass = compact ? 'text-[11px] mt-1' : 'text-xs mt-1';

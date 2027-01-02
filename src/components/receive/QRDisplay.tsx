@@ -3,7 +3,7 @@ import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useDelayedClose } from '../../hooks/useDelayedClose';
 import { useAnimatedToggle } from '../../hooks/useAnimatedToggle';
-import { X, Share2, Check, Eye, EyeOff, Copy, ExternalLink, ScanLine, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Share2, Check, Eye, EyeOff, Copy, ExternalLink, ScanLine, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { WebCryptoUnavailableError } from '../../utils/crypto';
 import { formatCurrency, formatAmount, formatAccountDisplay, maskAccount } from '../../utils/twqr';
 import { buildShareUrl } from '../../utils/share';
@@ -456,9 +456,9 @@ export const QRDisplay = ({
   const accountActionButtonClass =
     'flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-60 disabled:cursor-default disabled:hover:bg-zinc-50 disabled:dark:hover:bg-zinc-900/70';
   const carouselArrowButtonClass =
-    'pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200/80 bg-white/94 text-zinc-500 shadow-md backdrop-blur-sm hover:text-zinc-900 hover:bg-white dark:border-zinc-700/70 dark:bg-zinc-900/92 dark:text-zinc-300 dark:hover:text-zinc-100 dark:hover:bg-zinc-900 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100';
+    'pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200/80 bg-white/94 text-zinc-500 shadow-sm backdrop-blur-sm hover:text-zinc-900 hover:bg-white dark:border-zinc-700/70 dark:bg-zinc-900/92 dark:text-zinc-300 dark:hover:text-zinc-100 dark:hover:bg-zinc-900 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100';
   const carouselArrowTop = useMemo(() => {
-    const panelVerticalPadding = 12;
+    const panelVerticalPadding = 8;
     const qrCardPadding = 16;
     const customNameOffset = trimmedCustomName ? 32 : 0;
 
@@ -474,8 +474,8 @@ export const QRDisplay = ({
 
     return (
       <div className="h-full overflow-y-auto min-h-0">
-        <div className="flex flex-col items-center px-6 gap-3 py-3">
-          <div className="w-full flex flex-col items-center rounded-2xl border border-zinc-200/70 bg-white p-4 shadow-xs transition-shadow hover:shadow-md dark:border-zinc-800/70">
+        <div className={`flex flex-col items-center gap-3 py-2 ${canSwitch ? 'px-7' : 'px-6'}`}>
+          <div className="relative w-full flex flex-col items-center rounded-2xl border border-zinc-200/70 bg-white p-4 shadow-xs transition-shadow hover:shadow-md dark:border-zinc-800/70">
             {trimmedCustomName && (
               <p className="text-sm font-semibold text-zinc-800 text-center mb-3">{trimmedCustomName}</p>
             )}
@@ -502,6 +502,11 @@ export const QRDisplay = ({
                 />
               </button>
             </div>
+            <Maximize2
+              size={13}
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2.5 right-2.5 text-zinc-300"
+            />
           </div>
 
           <div className="space-y-2.5 w-full">
@@ -536,7 +541,7 @@ export const QRDisplay = ({
     if (!showStaticFooter) return null;
 
     return (
-      <div className="shrink-0 p-5 pt-5 relative space-y-3">
+      <div className="shrink-0 p-5 pt-3 relative space-y-3">
         {feedback && (
           <div
             role="status"
@@ -660,7 +665,7 @@ export const QRDisplay = ({
           >
             <div className={`flex-1 flex flex-col min-h-0 ${canSwitch ? 'select-none' : ''}`}>
               {/* Header */}
-              <div className="shrink-0 px-5 pt-5 pb-3">
+              <div className="shrink-0 px-5 pt-4 pb-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
@@ -694,7 +699,7 @@ export const QRDisplay = ({
                 {canSwitch && (
                   <>
                     <div
-                      className="pointer-events-none absolute left-2 z-10 -translate-y-1/2 sm:left-3"
+                      className="pointer-events-none absolute left-1.5 z-10 -translate-y-1/2 sm:left-2"
                       style={{ top: carouselArrowTop }}
                     >
                       <button
@@ -703,12 +708,12 @@ export const QRDisplay = ({
                         aria-label={t.qr.switchPrev}
                         className={carouselArrowButtonClass}
                       >
-                        <ChevronLeft size={18} aria-hidden="true" />
+                        <ChevronLeft size={16} aria-hidden="true" />
                       </button>
                     </div>
 
                     <div
-                      className="pointer-events-none absolute right-2 z-10 -translate-y-1/2 sm:right-3"
+                      className="pointer-events-none absolute right-1.5 z-10 -translate-y-1/2 sm:right-2"
                       style={{ top: carouselArrowTop }}
                     >
                       <button
@@ -717,7 +722,7 @@ export const QRDisplay = ({
                         aria-label={t.qr.switchNext}
                         className={carouselArrowButtonClass}
                       >
-                        <ChevronRight size={18} aria-hidden="true" />
+                        <ChevronRight size={16} aria-hidden="true" />
                       </button>
                     </div>
                   </>

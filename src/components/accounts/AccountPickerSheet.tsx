@@ -48,10 +48,9 @@ export const AccountPickerSheet = ({
 }: AccountPickerSheetProps) => {
   const { isClosing, requestClose, onAnimationEnd } = useDelayedClose(onClose, { historyBack: true });
   const sheetRef = useRef<HTMLDivElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useScrollLock(true);
-  useFocusTrap(sheetRef, true, closeButtonRef);
+  useFocusTrap(sheetRef, true);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -117,7 +116,6 @@ export const AccountPickerSheet = ({
               )}
             </div>
             <button
-              ref={closeButtonRef}
               type="button"
               onClick={requestClose}
               aria-label={closeLabel}

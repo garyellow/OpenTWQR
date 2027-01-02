@@ -23,6 +23,8 @@ interface InstallPromptState {
   promptInstall: () => Promise<void>;
   /** Dismiss the banner and remember the choice */
   dismiss: () => void;
+  /** Persist the 30-day dismissal cooldown immediately (e.g. before exit animation completes). */
+  persistDismiss: () => void;
 }
 
 const DISMISS_KEY = 'opentwqr-install-dismissed';
@@ -130,11 +132,15 @@ export function useInstallPrompt(): InstallPromptState {
     }
   }, []);
 
+  const persistDismiss = useCallback(() => {
+    safeSetItem(DISMISS_KEY, String(Date.now()));
+  }, []);
+
   const dismiss = useCallback(() => {
     setCanShow(false);
     deferredPromptRef.current = null;
     safeSetItem(DISMISS_KEY, String(Date.now()));
   }, []);
 
-  return { canShow, platform, promptInstall, dismiss };
+  return { canShow, platform, promptInstall, dismiss, persistDismiss };
 }

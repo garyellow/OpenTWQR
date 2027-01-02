@@ -15,14 +15,15 @@ interface InstallPromptProps {
  */
 export const InstallPrompt = ({ enabled = true }: InstallPromptProps) => {
   const t = useLocaleStore((s) => s.t);
-  const { canShow, platform, promptInstall, dismiss } = useInstallPrompt();
+  const { canShow, platform, promptInstall, dismiss, persistDismiss } = useInstallPrompt();
   const [isExiting, setIsExiting] = useState(false);
   const settledRef = useRef(false);
 
   const handleDismiss = useCallback(() => {
     settledRef.current = false;
+    persistDismiss();
     setIsExiting(true);
-  }, []);
+  }, [persistDismiss]);
 
   const handleAnimationEnd = useCallback(() => {
     if (!isExiting || settledRef.current) return;

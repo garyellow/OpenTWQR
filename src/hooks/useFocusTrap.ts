@@ -62,8 +62,13 @@ export const useFocusTrap = (
       if (initialFocusRef?.current) {
         initialFocusRef.current.focus({ preventScroll: true });
       } else {
-        const [first] = getFocusableElements(container);
-        first?.focus({ preventScroll: true });
+        // Focus the dialog container itself (WAI-ARIA APG) so keyboard users
+        // enter the trap cleanly on Tab without painting an unexpected focus
+        // ring on the close button or first menu row for touch/pointer users.
+        if (!container.hasAttribute('tabindex')) {
+          container.setAttribute('tabindex', '-1');
+        }
+        container.focus({ preventScroll: true });
       }
     };
 
@@ -81,6 +86,12 @@ export const useFocusTrap = (
 
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+
+      if (document.activeElement === container) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
 
       if (e.shiftKey) {
         if (document.activeElement === first) {

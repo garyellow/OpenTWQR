@@ -51,16 +51,9 @@ export const AccountCard = ({
         <div className="flex items-center gap-3 mb-1 min-w-0">
           <BankIcon iconUrl={account.iconUrl} bankUrl={bank?.url} bankCode={account.bankCode} size="sm" />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 min-w-0">
-              <h3 className={`font-semibold truncate text-base ${isSelected ? 'text-white dark:text-zinc-900' : 'text-zinc-900 dark:text-zinc-100'}`}>
-                {displayName}
-              </h3>
-              {isSelected && (
-                <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20 text-white dark:bg-black/15 dark:text-zinc-900">
-                  {t.accountPicker.selected}
-                </span>
-              )}
-            </div>
+            <h3 className={`font-semibold truncate text-base ${isSelected ? 'text-white dark:text-zinc-900' : 'text-zinc-900 dark:text-zinc-100'}`}>
+              {displayName}
+            </h3>
           </div>
         </div>
 
@@ -68,7 +61,7 @@ export const AccountCard = ({
           {maskAccount(account.accountNumber)}
         </p>
 
-        <div className={`flex items-center gap-2 mt-2 min-w-0 ${isSelected ? 'text-white/60 dark:text-zinc-900/60' : 'text-zinc-500 dark:text-zinc-400'}`}>
+        <div className={`flex items-center gap-2 mt-2 min-w-0 ${isSelected ? 'text-white/75 dark:text-zinc-900/75' : 'text-zinc-500 dark:text-zinc-400'}`}>
           {bankName && (
             <span className="text-sm truncate">
               {bankName}
@@ -77,6 +70,11 @@ export const AccountCard = ({
           <span className={`text-xs font-mono shrink-0 px-1.5 py-0.5 rounded-md ${isSelected ? 'bg-white/15 dark:bg-black/8' : 'bg-zinc-100 dark:bg-zinc-800/50'}`}>
             {account.bankCode}
           </span>
+          {isSelected && (
+            <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/20 text-white dark:bg-black/15 dark:text-zinc-900">
+              {t.accountPicker.selected}
+            </span>
+          )}
         </div>
       </div>
 

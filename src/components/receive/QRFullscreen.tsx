@@ -98,41 +98,43 @@ export const QRFullscreen = ({ value, amount, bankName, note, onExit, qrCenterIm
       role="dialog"
       aria-modal="true"
       aria-label={t.qr.fullscreenLabel}
-      className={`fixed inset-0 z-90 bg-black flex flex-col items-center justify-center cursor-pointer overscroll-contain motion-reduce:animate-none ${
+      className={`fixed inset-0 z-90 bg-black flex flex-col items-center justify-center cursor-pointer select-none overscroll-contain motion-reduce:animate-none ${
         isClosing ? 'animate-out fade-out duration-150' : 'animate-in fade-in duration-200'
       }`}
       onClick={requestClose}
       onAnimationEnd={onAnimationEnd}
     >
-      <div className="flex flex-col items-center cursor-default" onClick={(event) => event.stopPropagation()}>
-        <div className="bg-white p-8 rounded-2xl shadow-[0_0_80px_rgba(255,255,255,0.08)]">
+      <div className="flex flex-col items-center">
+        <div className="bg-white p-7 rounded-2xl shadow-[0_0_80px_rgba(255,255,255,0.08)]">
           {/* Custom name inside white card, above QR */}
           {customName && (
             <p className="text-sm font-semibold text-zinc-800 text-center mb-4">{customName}</p>
           )}
-          <StyledQRCode
-            value={value}
-            size={qrSize}
-            dotStyle={dotStyle}
-            eyeStyle={eyeStyle}
-            centerImage={qrCenterImage}
-          />
+          <div className="leading-0">
+            <StyledQRCode
+              value={value}
+              size={qrSize}
+              dotStyle={dotStyle}
+              eyeStyle={eyeStyle}
+              centerImage={qrCenterImage}
+            />
+          </div>
           {/* Bank name + code below QR inside white card */}
           {showBankName && bankName && bankCode && (
-            <p className="text-xs text-zinc-400 text-center mt-1.5 leading-tight">
+            <p className="text-xs text-zinc-400 text-center mt-2 leading-tight">
               ({bankCode}) {bankName}
             </p>
           )}
-          {/* Account number — invisible when hidden to preserve height */}
-          {showAccount && accountNumber && (
-            <p className={`font-mono text-xs text-zinc-400 text-center mt-0.5 leading-tight${accountRevealed ? '' : ' invisible'}`}>
+          {/* Account number — only rendered when revealed so the white card stays symmetrical */}
+          {showAccount && accountNumber && accountRevealed && (
+            <p className="font-mono text-xs text-zinc-400 text-center mt-0.5 leading-tight">
               {accountNumber}
             </p>
           )}
         </div>
 
         {/* Info below QR card */}
-        <div className="mt-8 text-center space-y-2">
+        <div className="mt-7 text-center space-y-2">
           {amount != null && amount > 0 ? (
             <div className="flex items-baseline justify-center gap-0.5">
               <span className="text-xl font-semibold" style={{ color: 'var(--accent-dark)' }}>NT$</span>
@@ -146,13 +148,20 @@ export const QRFullscreen = ({ value, amount, bankName, note, onExit, qrCenterIm
           {note && <p className="text-white/50 text-xs">{t.qr.notePrefix}{note}</p>}
         </div>
 
+        <p className="mt-10 text-white/60 text-xs" aria-hidden="true">
+          {t.qr.fullscreenHint}
+        </p>
+
+        {/* Keyboard & screen-reader close action */}
         <button
           type="button"
-          onClick={requestClose}
-          aria-label={t.qr.fullscreenClose}
-          className="mt-10 text-white/60 text-xs transition-opacity hover:text-white/80"
+          onClick={(e) => {
+            e.stopPropagation();
+            requestClose();
+          }}
+          className="sr-only focus:not-sr-only focus:mt-4 focus:px-4 focus:py-2 focus:rounded-full focus:bg-white/15 focus:text-white focus:text-xs"
         >
-          {t.qr.fullscreenHint}
+          {t.qr.fullscreenClose}
         </button>
       </div>
     </div>

@@ -1,11 +1,11 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { QRScanner } from '../components/scan/QRScanner';
 import { QRDisplay } from '../components/receive/QRDisplay';
 import { ScanRedirectView } from '../components/scan/ScanRedirectView';
 import type { PaymentAppEntry } from '../components/scan/ScanRedirectView';
 import { parseTWQR } from '../utils/parseTwqr';
-import { generateTWQR, stripCompanySuffix } from '../utils/twqr';
+import { generateTWQR, normalizeAccountNumber, stripCompanySuffix } from '../utils/twqr';
 import { useAppStore } from '../stores/useAppStore';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
@@ -13,7 +13,7 @@ import { useUrlSchemeStore } from '../stores/useUrlSchemeStore';
 import { haptic } from '../utils/haptics';
 import { resolveIconSrc } from '../utils/favicon';
 import { buildBankUrl, templatePrefillsTransferData } from '../utils/urlScheme';
-import { Copy, Check, ScanLine, ExternalLink } from 'lucide-react';
+import { Copy, Check, ScanLine, ExternalLink, Store } from 'lucide-react';
 import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
 
 /**
@@ -37,6 +37,7 @@ export const ScanPage = () => {
   const setScanResult = useAppStore((s) => s.setScanResult);
   const resetScanState = useAppStore((s) => s.resetScanState);
   const location = useLocation();
+  const navigate = useNavigate();
   const preloadedFromShare = (location.state as { preloadedResult?: string } | null)?.preloadedResult;
 
   const [copied, setCopied] = useState(false);
@@ -69,10 +70,38 @@ export const ScanPage = () => {
     return parseTWQR(effectiveScanResult);
   }, [effectiveScanResult]);
 
-  const hasSameBankAccount = useMemo(
-    () => Boolean(parsed && accounts.some((a) => a.bankCode === parsed.bankCode)),
-    [accounts, parsed],
+  const isMerchantQr = useMemo(
+    () => Boolean(!parsed && effectiveScanResult && /^000201/.test(effectiveScanResult.trim())),
+    [effectiveScanResult, parsed],
   );
+
+  const isAlreadySavedAccount = useMemo(() => {
+    if (!parsed) return false;
+    const normalized = normalizeAccountNumber(parsed.accountNumber);
+    return accounts.some(
+      (a) => a.bankCode === parsed.bankCode && normalizeAccountNumber(a.accountNumber) === normalized,
+    );
+  }, [accounts, parsed]);
+
+  const hasSameBankAccount = useMemo(
+    () => Boolean(parsed && !isAlreadySavedAccount && accounts.some((a) => a.bankCode === parsed.bankCode)),
+    [accounts, isAlreadySavedAccount, parsed],
+  );
+
+  const handleSaveAccount = useCallback(() => {
+    if (!parsed) return;
+    haptic();
+    navigate('/accounts/new', {
+      viewTransition: true,
+      state: {
+        prefill: {
+          bankCode: parsed.bankCode,
+          accountNumber: parsed.accountNumber,
+        },
+        fallbackTo: '/scan',
+      },
+    });
+  }, [navigate, parsed]);
 
   const handleScan = useCallback((value: string) => {
     haptic();
@@ -199,9 +228,15 @@ export const ScanPage = () => {
       note: parsed.note,
     },
     bankIconUrl,
-    title: t.scan.title,
+    title: t.scan.transferTitle,
     onRescan: handleRescan,
   } : null;
+
+  const pageHeaderTitle = parsed
+    ? t.scan.transferTitle
+    : isMerchantQr
+      ? t.scan.merchantTitle
+      : t.scan.rawResult;
 
   /* ---------- Layout ---------- */
   return (
@@ -219,7 +254,7 @@ export const ScanPage = () => {
         <header className="sticky top-0 z-20 shrink-0 bg-zinc-50/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-200/50 dark:border-zinc-800/50 pt-safe animate-in fade-in duration-200">
           <div className="flex items-center justify-between py-4 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))]">
             <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {t.scan.title}
+              {pageHeaderTitle}
             </h1>
           </div>
         </header>
@@ -240,10 +275,25 @@ export const ScanPage = () => {
           {!parsed && (
             <div className="flex-1 flex flex-col items-center justify-center gap-5 py-5 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))]">
               <div className="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-lg p-6">
+                {isMerchantQr ? (
+                  <div className="flex items-start gap-3 pb-4 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0">
+                      <Store size={20} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {t.scan.merchantTitle}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        {t.scan.merchantHint}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wide font-medium mb-3">
                   {t.scan.rawResult}
                 </p>
-                <p className="text-zinc-900 dark:text-zinc-100 break-all font-mono text-sm leading-relaxed select-all">
+                <p className="text-zinc-900 dark:text-zinc-100 break-all font-mono text-sm leading-relaxed select-all max-h-36 overflow-y-auto">
                   {effectiveScanResult}
                 </p>
 
@@ -292,7 +342,9 @@ export const ScanPage = () => {
               bank={bank ?? null}
               bankIconUrl={bankIconUrl}
               paymentApps={paymentApps}
+              isAlreadySavedAccount={isAlreadySavedAccount}
               hasSameBankAccount={hasSameBankAccount}
+              onSaveAccount={handleSaveAccount}
               onShowQR={() => setShowQR(true)}
               onRescan={handleRescan}
             />
