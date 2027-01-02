@@ -12,7 +12,7 @@ interface ShareMenuProps {
   onShareLink: () => void;
   onProtectedLink: () => void;
   onCopyImage?: () => Promise<void>;
-  onShareImage: () => Promise<void>;
+  onShareImage?: () => Promise<void>;
   onDownloadImage: () => Promise<void>;
   supportsNativeShare: boolean;
 }
@@ -123,15 +123,17 @@ export const ShareMenu = ({
             </button>
           )}
 
-          <button type="button" onClick={onShareImage} className={itemClass}>
-            <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center shrink-0">
-              <Image size={20} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            </div>
-            <div>
-              <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.share.shareImage}</p>
-              <p className="text-xs text-zinc-400 dark:text-zinc-500">{t.share.shareImageDesc}</p>
-            </div>
-          </button>
+          {onShareImage && (
+            <button type="button" onClick={onShareImage} className={itemClass}>
+              <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center shrink-0">
+                <Image size={20} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.share.shareImage}</p>
+                <p className="text-xs text-zinc-400 dark:text-zinc-500">{t.share.shareImageDesc}</p>
+              </div>
+            </button>
+          )}
 
           <button type="button" onClick={onDownloadImage} className={itemClass}>
             <div className="w-10 h-10 rounded-full bg-violet-50 dark:bg-violet-500/10 flex items-center justify-center shrink-0">

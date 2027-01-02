@@ -73,29 +73,31 @@ export const AmountInput = ({ value, onChange, maxAmount = 2_000_000, keyboardDi
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [keyboardDisabled, handleDigit, handleBackspace, handleClear]);
 
-  const formattedAmount = value ? AMOUNT_FORMATTER.format(parseInt(value, 10)) : '';
+  const numericValue = value ? parseInt(value, 10) : 0;
+  const formattedAmount = value ? AMOUNT_FORMATTER.format(numericValue) : '';
   const formattedMax = AMOUNT_FORMATTER.format(maxAmount);
+  const exceedsNonDesignatedLimit = numericValue > 50_000;
 
   const digitBtnClass =
-    'h-14 [@media(max-height:720px)]:h-11 rounded-xl text-2xl font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-200 dark:active:bg-zinc-700 action-transition flex items-center justify-center';
+    'h-[clamp(2.625rem,6.4svh,3.375rem)] [@media(max-height:720px)]:h-10.5 rounded-xl text-[clamp(1.25rem,6vw,1.5rem)] [@media(max-height:720px)]:text-xl font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-200 dark:active:bg-zinc-700 action-transition flex items-center justify-center';
 
   return (
-    <div className="w-full max-w-sm mx-auto flex flex-col gap-2">
-      {/* Amount display */}
-      <div className="flex flex-col items-center justify-center relative">
-        <span className="text-zinc-500 dark:text-zinc-400 text-sm font-medium mb-2">{t.amount.label}</span>
+    <div className="w-full max-w-sm mx-auto flex-1 flex flex-col justify-between gap-2">
+      {/* Amount display — floats optically centered between the account card and keypad */}
+      <div className="flex-1 flex flex-col items-center justify-center relative px-6 py-2 [@media(max-height:720px)]:py-1">
+        <span className="text-zinc-500 dark:text-zinc-400 text-sm font-medium mb-1.5">{t.amount.label}</span>
         <div
-          className={`flex items-center justify-center w-full relative ${isShaking ? 'animate-shake' : ''}`}
+          className={`flex items-center justify-center w-full relative px-11 ${isShaking ? 'animate-shake' : ''}`}
           aria-live="polite"
           aria-atomic="true"
           onAnimationEnd={() => setIsShaking(false)}
         >
-          <div className="flex items-baseline gap-1">
-            <span className="text-[2rem] font-semibold" style={{ color: 'var(--ca)' }}>
+          <div className="flex items-baseline gap-1 min-w-0">
+            <span className="text-[clamp(1.25rem,5.5vw,2rem)] [@media(max-height:720px)]:text-[clamp(1.125rem,5vw,1.5rem)] font-semibold shrink-0" style={{ color: 'var(--ca)' }}>
               NT$
             </span>
             <span
-              className={`text-5xl font-semibold tracking-tight ${
+              className={`text-[clamp(2rem,10.5vw,3rem)] [@media(max-height:720px)]:text-[clamp(1.75rem,9vw,2.25rem)] font-semibold tracking-tight truncate ${
                 value ? 'text-zinc-900 dark:text-white' : 'text-zinc-300 dark:text-zinc-700'
               }`}
               style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -103,8 +105,8 @@ export const AmountInput = ({ value, onChange, maxAmount = 2_000_000, keyboardDi
               {formattedAmount || '0'}
             </span>
           </div>
-          {/* Clear button - absolute positioned to avoid layout shift */}
-          <div className="absolute right-0 flex items-center justify-center w-12 h-12">
+          {/* Clear button - aligned to page horizontal padding to avoid layout shift */}
+          <div className="absolute right-0 flex items-center justify-center w-11 h-11">
             <button
               type="button"
               onClick={handleClear}
@@ -113,27 +115,33 @@ export const AmountInput = ({ value, onChange, maxAmount = 2_000_000, keyboardDi
                 value ? 'opacity-100 scale-100' : 'opacity-0 scale-90 pointer-events-none'
               }`}
             >
-              <X size={24} aria-hidden="true" />
+              <X size={22} aria-hidden="true" />
             </button>
           </div>
         </div>
-        {/* Amount hint — zero-amount guidance or max-amount warning on shake */}
+        {/* Amount hint — zero-amount guidance, non-designated limit reminder, or max-amount warning */}
         <div
-          className={`text-xs text-center transition-opacity duration-200 min-h-5 flex items-center justify-center ${
+          className={`mt-1 text-xs text-center transition-opacity duration-200 min-h-5 flex items-center justify-center ${
             isShaking
               ? 'text-red-500 dark:text-red-400 opacity-100'
-              : !value
-                ? 'text-zinc-400 dark:text-zinc-500 opacity-100'
-                : 'text-transparent opacity-0'
+              : exceedsNonDesignatedLimit
+                ? 'text-amber-600 dark:text-amber-400 opacity-100'
+                : !value
+                  ? 'text-zinc-400 dark:text-zinc-500 opacity-100'
+                  : 'text-transparent opacity-0'
           }`}
           aria-live="polite"
         >
-          {isShaking ? t.amount.maxHint(formattedMax) : t.amount.zeroHint}
+          {isShaking
+            ? t.amount.maxHint(formattedMax)
+            : exceedsNonDesignatedLimit
+              ? t.amount.nonDesignatedHint
+              : t.amount.zeroHint}
         </div>
       </div>
 
       {/* Keypad */}
-      <div role="group" aria-label={t.amount.keypad} className="grid grid-cols-3 gap-x-3 gap-y-1.5 select-none px-4 shrink-0">
+      <div role="group" aria-label={t.amount.keypad} className="grid grid-cols-3 gap-x-3 gap-y-1.5 [@media(max-height:720px)]:gap-y-1 select-none px-4 shrink-0">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
           <button
             key={num}
@@ -154,9 +162,9 @@ export const AmountInput = ({ value, onChange, maxAmount = 2_000_000, keyboardDi
           type="button"
           onClick={handleBackspace}
           aria-label={t.amount.backspace}
-          className="h-14 [@media(max-height:720px)]:h-11 rounded-xl text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-200 dark:active:bg-zinc-700 action-transition flex items-center justify-center"
+          className="h-[clamp(2.625rem,6.4svh,3.375rem)] [@media(max-height:720px)]:h-10.5 rounded-xl text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:bg-zinc-200 dark:active:bg-zinc-700 action-transition flex items-center justify-center"
         >
-          <Delete size={28} aria-hidden="true" />
+          <Delete size={26} aria-hidden="true" />
         </button>
       </div>
     </div>

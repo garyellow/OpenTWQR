@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { Copy, Check, Loader2, Lock, AlertCircle, Share2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Copy, Check, Loader2, Lock, AlertCircle, Share2, ChevronDown, ChevronRight, Eye, EyeOff } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useThemeStore } from '../../stores/useThemeStore';
@@ -22,6 +22,7 @@ export const ExportTaskContent = ({ onCancel, onComplete, onDirtyChange }: Expor
   const urlConfigs = useUrlSchemeStore((s) => s.configs);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState('');
@@ -268,20 +269,31 @@ export const ExportTaskContent = ({ onCancel, onComplete, onDirtyChange }: Expor
             {t.exportDialog.passwordLabel}
             <span className="font-normal text-zinc-400 dark:text-zinc-500">{t.exportDialog.passwordOptional}</span>
           </label>
-          <input
-            id="export-password"
-            name="exportPassword"
-            type="password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              setError('');
-            }}
-            placeholder={t.exportDialog.passwordPlaceholder}
-            autoComplete="new-password"
-            autoFocus={allowAutoFocus}
-            className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3.5 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs"
-          />
+          <div className="relative">
+            <input
+              id="export-password"
+              name="exportPassword"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setError('');
+              }}
+              placeholder={t.exportDialog.passwordPlaceholder}
+              autoComplete="new-password"
+              autoFocus={allowAutoFocus}
+              className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-4 pr-12 py-3.5 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? t.common.hidePassword : t.common.showPassword}
+              aria-pressed={showPassword}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         {password && (
           <div>
@@ -294,7 +306,7 @@ export const ExportTaskContent = ({ onCancel, onComplete, onDirtyChange }: Expor
             <input
               id="export-confirm-password"
               name="exportConfirmPassword"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={(event) => {
                 setConfirmPassword(event.target.value);

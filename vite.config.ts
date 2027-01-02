@@ -24,6 +24,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['pwa-icon.svg', 'pwa-maskable.svg', 'apple-touch-icon.png'],
       workbox: {
+        importScripts: ['/share-target-sw.js'],
         // Ensure SPA routing works offline: any navigation request not
         // matching a precached asset falls back to index.html.
         navigateFallback: '/index.html',
@@ -94,6 +95,11 @@ export default defineConfig({
         ],
         shortcuts: [
           {
+            name: '掃描 QR Code',
+            short_name: '掃描',
+            url: '/scan',
+          },
+          {
             name: '帳戶管理',
             short_name: '帳戶',
             url: '/accounts',
@@ -104,13 +110,39 @@ export default defineConfig({
             url: '/settings',
           },
         ],
-        // Web Share Target: allow users to share OTWQR backup strings and TWQR
-        // payment codes TO this app via the system share sheet (Chromium PWA only).
+        // PWA File Handling API: allow installed Chromium/Desktop PWAs to open
+        // QR image files directly via OS "Open with".
+        ...({
+          file_handlers: [
+            {
+              action: '/share',
+              accept: {
+                'image/png': ['.png'],
+                'image/jpeg': ['.jpg', '.jpeg'],
+                'image/webp': ['.webp'],
+              },
+              launch_type: 'single-client',
+            },
+          ],
+        } as Record<string, unknown>),
+        // Web Share Target Level 2: allow users to share QR images, OTWQR backups,
+        // and TWQR links TO this app via the system share sheet (Chromium PWA).
         ...({
           share_target: {
             action: '/share',
-            method: 'GET',
-            params: { text: 'text', title: 'title', url: 'url' },
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: {
+              text: 'text',
+              title: 'title',
+              url: 'url',
+              files: [
+                {
+                  name: 'image',
+                  accept: ['image/png', 'image/jpeg', 'image/webp', '.png', '.jpg', '.jpeg', '.webp'],
+                },
+              ],
+            },
           },
         } as Record<string, unknown>),
         screenshots: [

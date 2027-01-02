@@ -53,6 +53,7 @@ function App() {
   const refreshBanks = useBanksStore((state) => state.refreshBanks);
   const mode = useThemeStore((state) => state.mode);
   const accentHue = useThemeStore((state) => state.accentHue);
+  const accentEnabled = useThemeStore((state) => state.accentEnabled);
 
   /* ---------- Auth lock state ---------- */
   const location = useLocation();
@@ -136,7 +137,7 @@ function App() {
 
   useEffect(() => {
     applyTheme(mode);
-    applyAccentHue(accentHue);
+    applyAccentHue(accentEnabled ? accentHue : 216);
 
     if (mode !== 'system') return;
 
@@ -144,7 +145,7 @@ function App() {
     const handler = () => applyTheme('system');
     mql.addEventListener('change', handler);
     return () => mql.removeEventListener('change', handler);
-  }, [mode, accentHue]);
+  }, [mode, accentHue, accentEnabled]);
 
   useEffect(() => {
     refreshBanks();

@@ -1,5 +1,5 @@
-import { useRef, type AnimationEvent } from 'react';
-import { X, Clipboard, Lock, Clock, Loader2 } from 'lucide-react';
+import { useRef, useState, type AnimationEvent } from 'react';
+import { X, Clipboard, Lock, Clock, Loader2, Eye, EyeOff } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import type { ExpiryOption } from '../../types';
@@ -29,6 +29,7 @@ export const LinkSettingsDialog = ({
   onConfirm,
 }: LinkSettingsDialogProps) => {
   const ref = useRef<HTMLDivElement>(null);
+  const [showPassword, setShowPassword] = useState(false);
   useFocusTrap(ref, !isClosing);
   const t = useLocaleStore((s) => s.t);
 
@@ -111,22 +112,34 @@ export const LinkSettingsDialog = ({
             {t.linkSettings.passwordLabel}
             <span className="font-normal text-zinc-400 dark:text-zinc-500">{t.linkSettings.passwordOptional}</span>
           </label>
-          <input
-            type="password"
-            id="link-password-input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !isEncrypting) {
-                e.preventDefault();
-                onConfirm();
-              }
-            }}
-            disabled={isEncrypting}
-            placeholder={t.linkSettings.passwordPlaceholder}
-            autoComplete="new-password"
-            className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3.5 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs disabled:opacity-50"
-          />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              id="link-password-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !isEncrypting) {
+                  e.preventDefault();
+                  onConfirm();
+                }
+              }}
+              disabled={isEncrypting}
+              placeholder={t.linkSettings.passwordPlaceholder}
+              autoComplete="new-password"
+              className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-4 pr-12 py-3.5 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs disabled:opacity-50"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              disabled={isEncrypting}
+              aria-label={showPassword ? t.common.hidePassword : t.common.showPassword}
+              aria-pressed={showPassword}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-50"
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
 
         {/* Confirm button */}

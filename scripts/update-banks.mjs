@@ -293,7 +293,7 @@ const parseFscUrls = (csvText) => {
   return urlMap;
 };
 
-/* ── Fallback path: FISC + FSC (legacy approach) ── */
+/* ── Fallback path: FISC XML + FSC CSV ── */
 
 const fetchFromFallback = async () => {
   console.log('Fallback: fetching from FISC XML + FSC CSV...');

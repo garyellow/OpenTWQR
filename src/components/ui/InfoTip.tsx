@@ -14,6 +14,8 @@ interface InfoTipProps {
   children?: ReactNode;
   /** 'info' = ? circle (accent), 'caution' = ! triangle (amber) */
   variant?: InfoTipVariant;
+  /** Optional short visible text next to the trigger icon */
+  label?: string;
   /** Trigger icon size (default: 13) */
   size?: number;
   className?: string;
@@ -49,6 +51,7 @@ export const InfoTip = ({
   content,
   children,
   variant = 'info',
+  label,
   size = 13,
   className,
 }: InfoTipProps) => {
@@ -62,9 +65,10 @@ export const InfoTip = ({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={title}
-        className={`${BTN_COLORS[variant]} transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-500 rounded ${className ?? ''}`}
+        className={`${label ? 'inline-flex items-center gap-1' : ''} ${BTN_COLORS[variant]} transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-500 rounded ${className ?? ''}`}
       >
         <Icon size={size} aria-hidden="true" />
+        {label && <span>{label}</span>}
       </button>
 
       {open && (

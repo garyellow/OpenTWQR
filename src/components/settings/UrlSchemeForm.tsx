@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { BankSelect } from '../accounts/BankSelect';
+import { BankIcon } from '../accounts/BankIcon';
 import { InfoTip } from '../ui/InfoTip';
 import { ToggleSwitch } from '../ui/ToggleSwitch';
 import { useUrlSchemeStore, type BankUrlConfig } from '../../stores/useUrlSchemeStore';
@@ -249,9 +250,7 @@ export const UrlSchemeForm = ({ bankCode: initialBankCode, onComplete, onDirtyCh
             {t.form.bankLabel}
           </label>
           <div className="flex items-center gap-3 px-4 py-4 bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl opacity-80">
-            <div className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center shrink-0">
-              <Building2 size={20} className="text-zinc-400" aria-hidden="true" />
-            </div>
+            <BankIcon bankUrl={selectedBank?.url} bankCode={bankCode} size="base" />
             <div className="min-w-0">
               <div className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                 {existingDisplayName}

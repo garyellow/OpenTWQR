@@ -278,24 +278,24 @@ export const ReceivePage = () => {
 
       <main id="receive-main" className="flex-1 flex flex-col min-h-0 max-w-md lg:max-w-lg mx-auto w-full pb-safe">
         {/* Header */}
-        <header className="shrink-0 flex justify-between items-center px-6 py-4 pt-[calc(1rem+env(safe-area-inset-top))]">
-          <h1>
-            <OpenTWQRLogo className="h-8 w-auto" />
+        <header className="shrink-0 flex justify-between items-center gap-3 px-6 py-4 [@media(max-height:720px)]:py-2.5 pt-[calc(1rem+env(safe-area-inset-top))] [@media(max-height:720px)]:pt-[calc(0.625rem+env(safe-area-inset-top))]">
+          <h1 className="min-w-0 shrink">
+            <OpenTWQRLogo className="h-[30px] [@media(max-height:720px)]:h-[26px] w-auto max-w-full" />
           </h1>
           <button
             type="button"
             onClick={() => setShowQuickAccess(true)}
             aria-label={t.receive.quickAccess}
             title={t.receive.quickAccessDesc}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-10 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 action-transition shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+            className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-2 min-h-10 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 action-transition shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
           >
-            <Zap size={14} style={{ color: 'var(--ca)' }} aria-hidden="true" />
+            <Zap size={14} className="shrink-0" style={{ color: 'var(--ca)' }} aria-hidden="true" />
             <span>{t.receive.quickAccessShort}</span>
           </button>
         </header>
 
         {/* Account selector */}
-        <div className="shrink-0 px-6 mb-3">
+        <div className="shrink-0 px-6 mb-2 [@media(max-height:720px)]:mb-1">
           <AccountSelectorCard
             title={currentAccountTitle}
             subtitle={maskAccount(selectedAccount.accountNumber)}
@@ -309,14 +309,13 @@ export const ReceivePage = () => {
         </div>
 
         {/* Amount input, transaction note & generate button */}
-        {/* App Shell pattern: scrollable body + fixed bottom action button.
-            The scroll area uses the "center-when-fits, scroll-when-not" technique:
-            min-h-full + my-auto centres content in large viewports (PWA),
-            and gracefully scrolls from the top in compact browser viewports. */}
+        {/* App Shell pattern: amount floats centered between the account card and
+            the bottom thumb cluster (keypad + note + primary CTA), scrolling only
+            on ultra-short viewports. */}
         <div className="flex-1 flex flex-col min-h-0">
           <div className="flex-1 overflow-y-auto overscroll-contain min-h-0">
-            <div className="min-h-full flex flex-col">
-              <div className="my-auto py-3 flex flex-col items-center gap-3">
+            <div className="min-h-full flex flex-col pb-1 [@media(max-height:720px)]:pb-0.5">
+              <div className="flex-1 flex flex-col items-center gap-2.5 [@media(max-height:720px)]:gap-1.5">
                 <AmountInput
                   value={amount}
                   onChange={setAmount}
@@ -324,12 +323,12 @@ export const ReceivePage = () => {
                 />
 
                 {/* Per-transaction transfer note */}
-                <div className="w-full px-6">
+                <div className="w-full px-6 shrink-0">
                   <div className="app-surface overflow-hidden shadow-xs">
                     <button
                       type="button"
                       onClick={() => setShowNoteInput(true)}
-                      className="flex items-center gap-2.5 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors py-3 px-4 min-h-11 w-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                      className="flex items-center gap-2.5 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors py-3 [@media(max-height:720px)]:py-2 px-4 min-h-11 [@media(max-height:720px)]:min-h-10 w-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
                     >
                       <StickyNote size={15} aria-hidden="true" className="shrink-0 text-zinc-400 dark:text-zinc-500" />
                       <span className={`flex-1 text-left truncate ${note ? 'text-zinc-800 dark:text-zinc-100' : 'text-zinc-400 dark:text-zinc-500'}`} title={note ? `${t.qr.notePrefix}${note}` : undefined}>
@@ -345,14 +344,14 @@ export const ReceivePage = () => {
             </div>
           </div>
 
-          <div className="shrink-0 px-6 pb-5 pt-3">
+          <div className="shrink-0 px-6 pb-4 pt-2.5 [@media(max-height:720px)]:pb-3 [@media(max-height:720px)]:pt-2">
             <button
               type="button"
               onClick={() => {
                 haptic();
                 setShowQR(true);
               }}
-              className="w-full flex items-center justify-center gap-2.5 py-4 btn-accent font-semibold rounded-xl text-lg active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+              className="w-full flex items-center justify-center gap-2.5 py-4 [@media(max-height:720px)]:py-3 btn-accent font-semibold rounded-xl text-lg [@media(max-height:720px)]:text-base active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
             >
               <QrCode size={22} aria-hidden="true" />
               {t.receive.generateQR}

@@ -1,5 +1,5 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
-import { Check, Loader2, Lock, AlertCircle, Pencil, ChevronDown, ChevronRight } from 'lucide-react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { Check, Loader2, Lock, AlertCircle, Pencil, ChevronDown, ChevronRight, ClipboardPaste, Eye, EyeOff } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useThemeStore } from '../../stores/useThemeStore';
@@ -81,9 +81,12 @@ export const ImportTaskContent = ({
 
   const [input, setInput] = useState(initialText);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [needsPassword, setNeedsPassword] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [error, setError] = useState('');
+  const autoParsedRef = useRef(false);
+  const canReadClipboard = typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function';
 
   const [candidates, setCandidates] = useState<ImportCandidate[] | null>(null);
   const [includeAccounts, setIncludeAccounts] = useState(true);
@@ -235,6 +238,29 @@ export const ImportTaskContent = ({
     haptic();
   }, [existingCodes, input, isDuplicate, needsPassword, password, t]);
 
+  // Auto-parse when navigated with a preloaded backup string (Share Target / Scan)
+  useEffect(() => {
+    if (!initialText.trim() || autoParsedRef.current) return;
+    autoParsedRef.current = true;
+    const id = window.setTimeout(() => {
+      void handleDecrypt();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [handleDecrypt, initialText]);
+
+  const handlePasteClipboard = useCallback(async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) return;
+      haptic();
+      setInput(text.trim());
+      setError('');
+      setNeedsPassword(false);
+    } catch {
+      setError(t.importDialog.pasteFailed);
+    }
+  }, [t.importDialog.pasteFailed]);
+
   const toggleCandidate = useCallback((index: number) => {
     setCandidates((prev) =>
       prev?.map((candidate, candidateIndex) => (
@@ -377,22 +403,36 @@ export const ImportTaskContent = ({
     <div className="space-y-6">
       {isPhase1 && (
         <>
-          <textarea
-            value={input}
-            name="backupString"
-            onChange={(event) => {
-              setInput(event.target.value);
-              setError('');
-              setNeedsPassword(false);
-            }}
-            placeholder={t.importDialog.inputPlaceholder}
-            aria-label={t.importDialog.inputLabel}
-            rows={5}
-            autoFocus={!needsPassword && allowAutoFocus}
-            spellCheck={false}
-            autoComplete="off"
-            className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3.5 text-sm font-mono text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 break-all resize-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs"
-          />
+          <div className="space-y-2">
+            {canReadClipboard && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handlePasteClipboard}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                >
+                  <ClipboardPaste size={14} aria-hidden="true" />
+                  {t.importDialog.pasteFromClipboard}
+                </button>
+              </div>
+            )}
+            <textarea
+              value={input}
+              name="backupString"
+              onChange={(event) => {
+                setInput(event.target.value);
+                setError('');
+                setNeedsPassword(false);
+              }}
+              placeholder={t.importDialog.inputPlaceholder}
+              aria-label={t.importDialog.inputLabel}
+              rows={5}
+              autoFocus={!needsPassword && allowAutoFocus}
+              spellCheck={false}
+              autoComplete="off"
+              className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3.5 text-sm font-mono text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 break-all resize-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs"
+            />
+          </div>
 
           {needsPassword && (
             <div>
@@ -403,26 +443,37 @@ export const ImportTaskContent = ({
                 <Lock size={14} aria-hidden="true" />
                 {t.importDialog.passwordLabel}
               </label>
-              <input
-                id="import-password"
-                name="importPassword"
-                type="password"
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  setError('');
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !isImporting) {
-                    event.preventDefault();
-                    handleDecrypt();
-                  }
-                }}
-                placeholder={t.importDialog.passwordPlaceholder}
-                autoFocus={allowAutoFocus}
-                autoComplete="off"
-                className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3.5 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs"
-              />
+              <div className="relative">
+                <input
+                  id="import-password"
+                  name="importPassword"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError('');
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !isImporting) {
+                      event.preventDefault();
+                      handleDecrypt();
+                    }
+                  }}
+                  placeholder={t.importDialog.passwordPlaceholder}
+                  autoFocus={allowAutoFocus}
+                  autoComplete="off"
+                  className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-4 pr-12 py-3.5 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? t.common.hidePassword : t.common.showPassword}
+                  aria-pressed={showPassword}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                >
+                  {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
           )}
 

@@ -58,7 +58,7 @@ export const SecuritySection = () => {
 
   return (
     <div>
-      <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 tracking-wider px-1 mb-3">
+      <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider px-1 mb-3">
         {t.personalization.securityTitle}
       </h2>
       <div className="app-surface overflow-hidden shadow-xs divide-y divide-zinc-100 dark:divide-zinc-800/50">

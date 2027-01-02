@@ -1,7 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { ExternalLink, QrCode, Copy, Check, ScanLine, Banknote, StickyNote, Rocket, Eye, EyeOff } from 'lucide-react';
+import { ExternalLink, QrCode, Copy, Check, ScanLine, Banknote, StickyNote, Rocket, FileText } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
-import { maskAccount, formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../../utils/twqr';
+import { formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../../utils/twqr';
+import { formatBankCaption } from '../../utils/accountPresentation';
 import { BankIcon } from '../accounts/BankIcon';
 import { InfoTip } from '../ui/InfoTip';
 import { haptic } from '../../utils/haptics';
@@ -28,7 +29,9 @@ interface ScanRedirectViewProps {
   bankIconUrl?: string;
   /** All configured transfer apps with built URLs (may be empty). */
   paymentApps: PaymentAppEntry[];
-  /** True when the user has at least one saved account at the same institution. */
+  /** True when this exact bankCode + accountNumber is already saved in user's accounts. */
+  isAlreadySavedAccount?: boolean;
+  /** True when the user has at least one other saved account at the same institution. */
   hasSameBankAccount?: boolean;
   onShowQR: () => void;
   onRescan: () => void;
@@ -37,30 +40,33 @@ interface ScanRedirectViewProps {
 /**
  * Unified scan result page for parsed TWQR personal transfer codes.
  *
- * Shows a clean transfer summary card, concise fee/same-bank indicator (tap ?
+ * Shows a clean transfer summary card, concise account/fee indicator (tap ?
  * for full fee tiers), optional configured transfer apps (auto-copying the
- * account number for non-prefill apps), and direct Copy / Show QR / Rescan
- * actions.
+ * account number for non-prefill apps), and direct Copy / Show QR / Copy Details
+ * / Rescan actions.
  */
 export const ScanRedirectView = ({
   parsed,
   bank,
   bankIconUrl,
   paymentApps,
+  isAlreadySavedAccount = false,
   hasSameBankAccount = false,
   onShowQR,
   onRescan,
 }: ScanRedirectViewProps) => {
   const t = useLocaleStore((s) => s.t);
   const [copied, setCopied] = useState(false);
+  const [copiedInfo, setCopiedInfo] = useState(false);
   const [launchToast, setLaunchToast] = useState<string | null>(null);
-  const [accountRevealed, setAccountRevealed] = useState(true);
   const copyTimerRef = useRef<number | null>(null);
+  const infoTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (infoTimerRef.current !== null) window.clearTimeout(infoTimerRef.current);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
@@ -76,6 +82,26 @@ export const ScanRedirectView = ({
       // Clipboard not available
     }
   }, [parsed.accountNumber]);
+
+  const handleCopyTransferInfo = useCallback(async () => {
+    const cleanBankName = bank ? stripCompanySuffix(bank.name) : undefined;
+    const bankHeader = formatBankCaption(cleanBankName, parsed.bankCode) || parsed.bankCode;
+    const lines = [
+      bankHeader,
+      `${t.share.textAccountLabel}${parsed.accountNumber}`,
+      ...(parsed.amount > 0 ? [`${t.share.textAmountLabel}${formatCurrency(parsed.amount)}`] : []),
+      ...(parsed.note ? [`${t.share.textNoteLabel}${parsed.note}`] : []),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      haptic();
+      setCopiedInfo(true);
+      if (infoTimerRef.current !== null) window.clearTimeout(infoTimerRef.current);
+      infoTimerRef.current = window.setTimeout(() => setCopiedInfo(false), 2000);
+    } catch {
+      // Clipboard not available
+    }
+  }, [bank, parsed.accountNumber, parsed.amount, parsed.bankCode, parsed.note, t.share.textAccountLabel, t.share.textAmountLabel, t.share.textNoteLabel]);
 
   /**
    * Fire-and-forget clipboard copy inside an <a> click so we never block
@@ -95,6 +121,8 @@ export const ScanRedirectView = ({
   const sameApps = paymentApps.filter((a) => a.isSameInstitution);
   const otherApps = paymentApps.filter((a) => !a.isSameInstitution);
   const displayBankName = bank ? stripCompanySuffix(bank.name) : `${t.scan.unknownBank} (${parsed.bankCode})`;
+  const [mountNow] = useState(() => Date.now());
+  const isExpiredQr = Boolean(parsed.expiresAt && parsed.expiresAt < mountNow);
 
   return (
     <div className="flex-1 flex flex-col animate-in fade-in duration-200 overflow-hidden relative">
@@ -123,70 +151,76 @@ export const ScanRedirectView = ({
               size="md"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <p className="font-semibold text-zinc-900 dark:text-zinc-100 text-base truncate">
                   {displayBankName}
                 </p>
-                <span className="text-xs font-mono text-zinc-400 dark:text-zinc-500 shrink-0">
+                <span className="text-xs font-mono font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded-md shrink-0">
                   {parsed.bankCode}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="text-sm text-zinc-500 dark:text-zinc-400 font-mono tracking-wide truncate">
-                  {accountRevealed ? formatAccountDisplay(parsed.accountNumber) : maskAccount(parsed.accountNumber)}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setAccountRevealed((prev) => !prev)}
-                  aria-label={accountRevealed ? t.qr.hideAccount : t.qr.revealAccount}
-                  aria-pressed={accountRevealed}
-                  className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-500 shrink-0"
-                >
-                  {accountRevealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-                </button>
-              </div>
+              <p className="text-sm text-zinc-600 dark:text-zinc-300 font-mono tracking-wide mt-1 truncate">
+                {formatAccountDisplay(parsed.accountNumber)}
+              </p>
             </div>
           </div>
 
           {/* Amount & note */}
-          {(parsed.amount > 0 || parsed.note) && (
-            <div className="space-y-2.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-              {parsed.amount > 0 && (
-                <div className="flex items-center gap-2.5 text-sm">
-                  <Banknote
-                    size={16}
-                    className="text-zinc-400 dark:text-zinc-500 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="text-zinc-600 dark:text-zinc-300 font-medium">
-                    {t.scan.amount}
-                  </span>
-                  <span className="ml-auto text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                    {formatCurrency(parsed.amount)}
-                  </span>
-                </div>
-              )}
-              {parsed.note && (
-                <div className="flex items-start gap-2.5 text-sm">
-                  <StickyNote
-                    size={16}
-                    className="text-zinc-400 dark:text-zinc-500 shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span className="text-zinc-600 dark:text-zinc-300 font-medium shrink-0">
-                    {t.scan.note}
-                  </span>
-                  <span className="ml-auto text-zinc-700 dark:text-zinc-200 text-right break-all">
-                    {parsed.note}
-                  </span>
-                </div>
+          <div className="space-y-2.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="flex items-center gap-2.5 text-sm">
+              <Banknote
+                size={16}
+                className="text-zinc-400 dark:text-zinc-500 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="text-zinc-600 dark:text-zinc-300 font-medium">
+                {t.scan.amount}
+              </span>
+              {parsed.amount > 0 ? (
+                <span className="ml-auto text-base font-bold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                  {formatCurrency(parsed.amount)}
+                </span>
+              ) : (
+                <span className="ml-auto text-xs text-zinc-400 dark:text-zinc-500">
+                  {t.scan.amountUnspecified}
+                </span>
               )}
             </div>
-          )}
+            {parsed.note && (
+              <div className="flex items-start gap-2.5 text-sm">
+                <StickyNote
+                  size={16}
+                  className="text-zinc-400 dark:text-zinc-500 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span className="text-zinc-600 dark:text-zinc-300 font-medium shrink-0">
+                  {t.scan.note}
+                </span>
+                <span className="ml-auto text-zinc-700 dark:text-zinc-200 text-right break-all">
+                  {parsed.note}
+                </span>
+              </div>
+            )}
+            {parsed.amount > 50_000 && (
+              <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 rounded-xl leading-relaxed">
+                {t.scan.highAmountHint}
+              </p>
+            )}
+            {isExpiredQr && (
+              <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 rounded-xl leading-relaxed">
+                {t.scan.expiredQrHint}
+              </p>
+            )}
+          </div>
 
-          {/* Contextual same-bank indicator / reminder + clickable fee info trigger */}
+          {/* Contextual account / same-bank indicator + clickable fee info trigger */}
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
-            {hasSameBankAccount ? (
+            {isAlreadySavedAccount ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 rounded-full">
+                <Check size={12} aria-hidden="true" />
+                {t.scan.savedAccountBadge}
+              </span>
+            ) : hasSameBankAccount ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2.5 py-1 rounded-full">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                 {t.scan.sameBankFreeBadge}
@@ -196,7 +230,13 @@ export const ScanRedirectView = ({
                 {t.qr.safetyReminder}
               </span>
             )}
-            <InfoTip variant="info" title={t.scan.feeInfoTitle} size={15} className="p-1.5 -mr-1 shrink-0">
+            <InfoTip
+              variant="info"
+              title={t.scan.feeInfoTitle}
+              label={t.scan.feeTriggerLabel}
+              size={13}
+              className="px-2 py-1 -mr-1 text-xs font-medium rounded-full bg-zinc-100/80 dark:bg-zinc-800/80 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 shrink-0"
+            >
               <div className="space-y-3 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
                 <div className="flex items-start gap-2.5">
                   <span className="inline-block w-2 h-2 rounded-full mt-2 shrink-0 bg-emerald-500" />
@@ -278,27 +318,27 @@ export const ScanRedirectView = ({
 
       {/* Bottom actions — always visible */}
       <div className="shrink-0 px-5 pt-3 pb-5">
-        <div className="mx-auto w-full max-w-sm flex flex-col gap-3">
+        <div className="mx-auto w-full max-w-sm flex flex-col gap-2.5">
           {hasPaymentApps ? (
-            <div className="flex gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopyAccount}
+                className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
+              >
+                {copied ? <Check size={16} className="shrink-0" aria-hidden="true" /> : <Copy size={16} className="shrink-0" aria-hidden="true" />}
+                <span className="truncate">{copied ? t.scan.copiedAccount : t.scan.copyAccount}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   haptic();
                   onShowQR();
                 }}
-                className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
               >
-                <QrCode size={16} aria-hidden="true" />
-                {t.scan.showQR}
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyAccount}
-                className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-              >
-                {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-                {copied ? t.scan.copiedAccount : t.scan.copyAccount}
+                <QrCode size={16} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.scan.showQR}</span>
               </button>
             </div>
           ) : (
@@ -311,17 +351,27 @@ export const ScanRedirectView = ({
                 {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
                 {copied ? t.scan.copiedAccount : t.scan.copyAccount}
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  haptic();
-                  onShowQR();
-                }}
-                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-              >
-                <QrCode size={16} aria-hidden="true" />
-                {t.scan.showQR}
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic();
+                    onShowQR();
+                  }}
+                  className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
+                >
+                  <QrCode size={16} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t.scan.showQR}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyTransferInfo}
+                  className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
+                >
+                  {copiedInfo ? <Check size={16} className="shrink-0" aria-hidden="true" /> : <FileText size={16} className="shrink-0" aria-hidden="true" />}
+                  <span className="truncate">{copiedInfo ? t.scan.copiedTransferInfo : t.scan.copyTransferInfo}</span>
+                </button>
+              </div>
             </>
           )}
           <button
@@ -330,7 +380,7 @@ export const ScanRedirectView = ({
               haptic();
               onRescan();
             }}
-            className="w-full flex items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors py-2.5 text-sm font-medium rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+            className="w-full flex items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors py-2 text-sm font-medium rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
           >
             <ScanLine size={16} aria-hidden="true" />
             {t.scan.rescan}

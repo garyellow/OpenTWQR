@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { buildShareUrl, parseShareUrl } from '../utils/share';
+import { buildShareUrl, isOwnShareUrl, parseShareUrl } from '../utils/share';
 
 function splitShareUrl(url: string) {
   const parsed = new URL(url);
@@ -77,5 +77,15 @@ describe('share link encryption & parsing', () => {
   it('returns invalid for tampered or empty inputs', async () => {
     expect(await parseShareUrl('', '')).toEqual({ status: 'invalid' });
     expect(await parseShareUrl('bad', 'data')).toEqual({ status: 'invalid' });
+  });
+
+  it('recognizes own encrypted share URLs and rejects unrelated URLs', async () => {
+    const url = await buildShareUrl(
+      { bankCode: '700', accountNumber: '00100123456789' },
+      { expiry: 0, password: '' },
+    );
+    expect(isOwnShareUrl(url)).toBe(true);
+    expect(isOwnShareUrl('https://evil.example/s/abc#def')).toBe(false);
+    expect(isOwnShareUrl(`${window.location.origin}/accounts`)).toBe(false);
   });
 });

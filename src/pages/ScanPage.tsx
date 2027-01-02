@@ -1,11 +1,12 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { QRScanner } from '../components/scan/QRScanner';
 import { QRDisplay } from '../components/receive/QRDisplay';
 import { ScanRedirectView } from '../components/scan/ScanRedirectView';
 import type { PaymentAppEntry } from '../components/scan/ScanRedirectView';
-import { parseTWQR } from '../utils/parseTwqr';
-import { generateTWQR, stripCompanySuffix } from '../utils/twqr';
+import { parseTWQR, isTWQR } from '../utils/parseTwqr';
+import { generateTWQR, normalizeAccountNumber, stripCompanySuffix } from '../utils/twqr';
+import { isOwnShareUrl } from '../utils/share';
 import { useAppStore } from '../stores/useAppStore';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
@@ -13,7 +14,7 @@ import { useUrlSchemeStore } from '../stores/useUrlSchemeStore';
 import { haptic } from '../utils/haptics';
 import { resolveIconSrc } from '../utils/favicon';
 import { buildBankUrl, templatePrefillsTransferData } from '../utils/urlScheme';
-import { Copy, Check, ScanLine, ExternalLink } from 'lucide-react';
+import { Copy, Check, ScanLine, ExternalLink, Store, Download, ShieldAlert, Lock } from 'lucide-react';
 import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
 
 /**
@@ -37,6 +38,7 @@ export const ScanPage = () => {
   const setScanResult = useAppStore((s) => s.setScanResult);
   const resetScanState = useAppStore((s) => s.resetScanState);
   const location = useLocation();
+  const navigate = useNavigate();
   const preloadedFromShare = (location.state as { preloadedResult?: string } | null)?.preloadedResult;
 
   const [copied, setCopied] = useState(false);
@@ -69,16 +71,58 @@ export const ScanPage = () => {
     return parseTWQR(effectiveScanResult);
   }, [effectiveScanResult]);
 
+  const trimmedResult = effectiveScanResult?.trim() ?? '';
+
+  const isUnsupportedTwqr = useMemo(
+    () => Boolean(!parsed && trimmedResult && isTWQR(trimmedResult)),
+    [trimmedResult, parsed],
+  );
+
+  const isMerchantQr = useMemo(
+    () => Boolean(!parsed && trimmedResult && /^000201/.test(trimmedResult)),
+    [trimmedResult, parsed],
+  );
+
+  const isBackupQr = useMemo(
+    () => Boolean(!parsed && trimmedResult && trimmedResult.startsWith('OTWQR')),
+    [trimmedResult, parsed],
+  );
+
+  const externalUrlHost = useMemo(() => {
+    if (parsed || isUnsupportedTwqr || isMerchantQr || isBackupQr || !/^https?:\/\//i.test(trimmedResult)) return null;
+    try {
+      return new URL(trimmedResult).hostname;
+    } catch {
+      return null;
+    }
+  }, [isBackupQr, isMerchantQr, isUnsupportedTwqr, parsed, trimmedResult]);
+
+  const isAlreadySavedAccount = useMemo(() => {
+    if (!parsed) return false;
+    const normalized = normalizeAccountNumber(parsed.accountNumber);
+    return accounts.some(
+      (a) => a.bankCode === parsed.bankCode && normalizeAccountNumber(a.accountNumber) === normalized,
+    );
+  }, [accounts, parsed]);
+
   const hasSameBankAccount = useMemo(
-    () => Boolean(parsed && accounts.some((a) => a.bankCode === parsed.bankCode)),
-    [accounts, parsed],
+    () => Boolean(parsed && !isAlreadySavedAccount && accounts.some((a) => a.bankCode === parsed.bankCode)),
+    [accounts, isAlreadySavedAccount, parsed],
   );
 
   const handleScan = useCallback((value: string) => {
     haptic();
+    const trimmed = value.trim();
+    if (isOwnShareUrl(trimmed)) {
+      const { pathname, hash } = new URL(trimmed);
+      resetScanState();
+      setShowQR(false);
+      navigate(`${pathname}${hash}`, { viewTransition: true });
+      return;
+    }
     setScanResult(value, false);
     setShowQR(false);
-  }, [setScanResult]);
+  }, [navigate, resetScanState, setScanResult]);
 
   const resetToScanner = useCallback(() => {
     resetScanState();
@@ -199,9 +243,12 @@ export const ScanPage = () => {
       note: parsed.note,
     },
     bankIconUrl,
-    title: t.scan.title,
+    title: t.scan.transferTitle,
     onRescan: handleRescan,
   } : null;
+
+  const hasSpecialNotice = isUnsupportedTwqr || isMerchantQr || isBackupQr || Boolean(externalUrlHost);
+  const pageHeaderTitle = parsed ? t.scan.transferTitle : t.scan.rawResult;
 
   /* ---------- Layout ---------- */
   return (
@@ -219,7 +266,7 @@ export const ScanPage = () => {
         <header className="sticky top-0 z-20 shrink-0 bg-zinc-50/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-200/50 dark:border-zinc-800/50 pt-safe animate-in fade-in duration-200">
           <div className="flex items-center justify-between py-4 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))]">
             <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              {t.scan.title}
+              {pageHeaderTitle}
             </h1>
           </div>
         </header>
@@ -240,17 +287,95 @@ export const ScanPage = () => {
           {!parsed && (
             <div className="flex-1 flex flex-col items-center justify-center gap-5 py-5 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))]">
               <div className="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-lg p-6">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wide font-medium mb-3">
-                  {t.scan.rawResult}
-                </p>
-                <p className="text-zinc-900 dark:text-zinc-100 break-all font-mono text-sm leading-relaxed select-all">
+                {isUnsupportedTwqr ? (
+                  <div className="flex items-start gap-3 pb-4 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0">
+                      <Lock size={20} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {t.scan.unsupportedTwqrTitle}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        {t.scan.unsupportedTwqrHint}
+                      </p>
+                    </div>
+                  </div>
+                ) : isMerchantQr ? (
+                  <div className="flex items-start gap-3 pb-4 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0">
+                      <Store size={20} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {t.scan.merchantTitle}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        {t.scan.merchantHint}
+                      </p>
+                    </div>
+                  </div>
+                ) : isBackupQr ? (
+                  <div className="flex items-start gap-3 pb-4 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: 'var(--ca-10)' }}
+                    >
+                      <Download size={20} style={{ color: 'var(--ca)' }} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {t.scan.backupTitle}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        {t.scan.backupHint}
+                      </p>
+                    </div>
+                  </div>
+                ) : externalUrlHost ? (
+                  <div className="flex items-start gap-3 pb-4 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0">
+                      <ShieldAlert size={20} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 break-all">
+                        {t.scan.externalLinkDomain(externalUrlHost)}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        {t.scan.externalLinkSafety}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+                {!hasSpecialNotice && (
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wide font-medium mb-3">
+                    {t.scan.rawResult}
+                  </p>
+                )}
+                <p className="text-zinc-900 dark:text-zinc-100 break-all font-mono text-sm leading-relaxed select-all max-h-36 overflow-y-auto">
                   {effectiveScanResult}
                 </p>
 
                 <div className="flex gap-3 mt-5">
-                  {effectiveScanResult && /^https?:\/\//i.test(effectiveScanResult) && (
+                  {isBackupQr ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptic();
+                        resetScanState();
+                        navigate('/settings/backup/import', {
+                          viewTransition: true,
+                          state: { initialText: trimmedResult, fallbackTo: '/scan' },
+                        });
+                      }}
+                      className="flex-1 flex items-center justify-center gap-2 py-3 btn-accent rounded-xl font-semibold text-sm active:scale-98 action-transition shadow-xs"
+                    >
+                      <Download size={16} aria-hidden="true" />
+                      {t.scan.goImportBackup}
+                    </button>
+                  ) : externalUrlHost ? (
                     <a
-                      href={effectiveScanResult}
+                      href={trimmedResult}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => haptic()}
@@ -259,7 +384,7 @@ export const ScanPage = () => {
                       <ExternalLink size={16} aria-hidden="true" />
                       {t.scan.openLink}
                     </a>
-                  )}
+                  ) : null}
                   <button
                     type="button"
                     onClick={handleCopyRaw}
@@ -292,6 +417,7 @@ export const ScanPage = () => {
               bank={bank ?? null}
               bankIconUrl={bankIconUrl}
               paymentApps={paymentApps}
+              isAlreadySavedAccount={isAlreadySavedAccount}
               hasSameBankAccount={hasSameBankAccount}
               onShowQR={() => setShowQR(true)}
               onRescan={handleRescan}

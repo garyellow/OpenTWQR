@@ -3,13 +3,12 @@ import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useDelayedClose } from '../../hooks/useDelayedClose';
 import { useAnimatedToggle } from '../../hooks/useAnimatedToggle';
-import { X, Share2, Check, Eye, EyeOff, Copy, ExternalLink, ScanLine, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Share2, Check, Eye, EyeOff, Copy, ScanLine, ChevronLeft, ChevronRight, Maximize2, Download } from 'lucide-react';
 import { WebCryptoUnavailableError } from '../../utils/crypto';
 import { formatCurrency, formatAmount, formatAccountDisplay, maskAccount } from '../../utils/twqr';
 import { buildShareUrl } from '../../utils/share';
 import { canvasToBlob, downloadBlob } from '../../utils/qrImage';
 import { haptic } from '../../utils/haptics';
-import { isIntentUrl } from '../../utils/urlScheme';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useScrollLock } from '../../hooks/useScrollLock';
 import { QRFullscreen } from './QRFullscreen';
@@ -40,8 +39,6 @@ interface QRDisplayProps {
   isSharedView?: boolean;
   /** Bank favicon / icon URL for centre logo when logo type is 'bank'. */
   bankIconUrl?: string;
-  /** Configured transfer-app URL shown only in scan-result context. */
-  transferAppUrl?: string;
   /** When provided, a "重新掃描" button is shown and the modal acts as a scan result view. */
   onRescan?: () => void;
   /** Override the modal header title (defaults to t.qr.title). */
@@ -67,7 +64,6 @@ export const QRDisplay = ({
   onClose,
   isSharedView = false,
   bankIconUrl,
-  transferAppUrl,
   onRescan,
   title,
   cards,
@@ -213,14 +209,24 @@ export const QRDisplay = ({
     bankLine: showBankNameSetting && currentBankName && currentBankCode
       ? `(${currentBankCode}) ${currentBankName}`
       : undefined,
-    accountLine: currentAccountNumber && accountRevealed
+    accountLine: showAccountSetting && currentAccountNumber && accountRevealed
       ? currentAccountNumber
       : undefined,
-  }), [accountRevealed, currentAccountNumber, currentBankCode, currentBankName, showBankNameSetting, trimmedCustomName]);
+  }), [accountRevealed, currentAccountNumber, currentBankCode, currentBankName, showAccountSetting, showBankNameSetting, trimmedCustomName]);
 
   const { isClosing, requestClose, onAnimationEnd } = useDelayedClose(onClose, { historyBack: true });
 
   const supportsNativeShare = typeof navigator.share === 'function';
+  const supportsFileShare = useMemo(() => {
+    if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function' || typeof File === 'undefined') {
+      return false;
+    }
+    try {
+      return navigator.canShare({ files: [new File([], 'qr.png', { type: 'image/png' })] });
+    } catch {
+      return false;
+    }
+  }, []);
   const supportsClipboardWrite = typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
 
   useFocusTrap(modalRef, !shareMenu.isOpen && !linkSettingsToggle.isOpen && !isFullscreen && !showAccountPicker);
@@ -245,6 +251,39 @@ export const QRDisplay = ({
     return () => {
       if (feedbackShowTimerRef.current) window.clearTimeout(feedbackShowTimerRef.current);
       if (feedbackHideTimerRef.current) window.clearTimeout(feedbackHideTimerRef.current);
+    };
+  }, []);
+
+  // Screen Wake Lock — keep display awake while showing payment QR (normal & fullscreen)
+  useEffect(() => {
+    let active = true;
+    let wakeLock: WakeLockSentinel | null = null;
+
+    const request = async () => {
+      if (!active || !('wakeLock' in navigator)) return;
+      try {
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (!active) {
+          sentinel.release().catch(() => {});
+          return;
+        }
+        wakeLock = sentinel;
+      } catch {
+        /* unsupported, low battery, or permission denied — silent no-op */
+      }
+    };
+
+    request();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') request();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      wakeLock?.release().catch(() => {});
     };
   }, []);
 
@@ -415,7 +454,7 @@ export const QRDisplay = ({
     } catch {
       showFeedback(t.share.downloadFailed);
     }
-    shareMenu.close();
+    if (shareMenu.isOpen) shareMenu.close();
   }, [getExportCanvas, qrSize, exportLabels, shareMenu, showFeedback, t]);
 
   const handleCopyImage = useCallback(async () => {
@@ -454,11 +493,11 @@ export const QRDisplay = ({
   }, [currentShareData, linkExpiry, linkPassword, copyToClipboard, showFeedback, linkSettingsToggle, t]);
 
   const accountActionButtonClass =
-    'flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-60 disabled:cursor-default disabled:hover:bg-zinc-50 disabled:dark:hover:bg-zinc-900/70';
+    'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-60 disabled:cursor-default disabled:hover:bg-zinc-50 disabled:dark:hover:bg-zinc-900/70';
   const carouselArrowButtonClass =
-    'pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200/80 bg-white/94 text-zinc-500 shadow-md backdrop-blur-sm hover:text-zinc-900 hover:bg-white dark:border-zinc-700/70 dark:bg-zinc-900/92 dark:text-zinc-300 dark:hover:text-zinc-100 dark:hover:bg-zinc-900 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100';
+    'pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200/80 bg-white/94 text-zinc-500 shadow-sm backdrop-blur-sm hover:text-zinc-900 hover:bg-white dark:border-zinc-700/70 dark:bg-zinc-900/92 dark:text-zinc-300 dark:hover:text-zinc-100 dark:hover:bg-zinc-900 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100';
   const carouselArrowTop = useMemo(() => {
-    const panelVerticalPadding = 12;
+    const panelVerticalPadding = 8;
     const qrCardPadding = 16;
     const customNameOffset = trimmedCustomName ? 32 : 0;
 
@@ -474,8 +513,8 @@ export const QRDisplay = ({
 
     return (
       <div className="h-full overflow-y-auto min-h-0">
-        <div className="flex flex-col items-center px-6 gap-3 py-3">
-          <div className="w-full flex flex-col items-center rounded-2xl border border-zinc-200/70 bg-white p-4 shadow-xs transition-shadow hover:shadow-md dark:border-zinc-800/70">
+        <div className={`flex flex-col items-center gap-3 py-2 ${canSwitch ? 'px-7' : 'px-6'}`}>
+          <div className="relative w-full flex flex-col items-center rounded-2xl border border-zinc-200/70 bg-white p-4 shadow-xs transition-shadow hover:shadow-md dark:border-zinc-800/70">
             {trimmedCustomName && (
               <p className="text-sm font-semibold text-zinc-800 text-center mb-3">{trimmedCustomName}</p>
             )}
@@ -502,13 +541,28 @@ export const QRDisplay = ({
                 />
               </button>
             </div>
+            {showBankNameSetting && card.bankName && card.bankCode && (
+              <p className="text-xs text-zinc-400 text-center mt-2.5 leading-tight">
+                ({card.bankCode}) {card.bankName}
+              </p>
+            )}
+            {showAccountSetting && card.accountNumber && accountRevealed && (
+              <p className={`font-mono text-xs text-zinc-400 text-center leading-tight ${showBankNameSetting && card.bankName && card.bankCode ? 'mt-0.5' : 'mt-2.5'}`}>
+                {card.accountNumber}
+              </p>
+            )}
+            <Maximize2
+              size={13}
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2.5 right-2.5 text-zinc-300"
+            />
           </div>
 
           <div className="space-y-2.5 w-full">
             {amount != null && amount > 0 ? (
               <div className="flex items-baseline justify-center gap-0.5">
-                <span className="text-2xl font-semibold" style={{ color: 'var(--ca)' }}>NT$</span>
-                <span className="text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                <span className="text-[clamp(1.125rem,5vw,1.5rem)] font-semibold shrink-0" style={{ color: 'var(--ca)' }}>NT$</span>
+                <span className="text-[clamp(1.75rem,8vw,2.25rem)] font-bold tracking-tight text-zinc-900 dark:text-zinc-100 truncate" style={{ fontVariantNumeric: 'tabular-nums' }}>
                   {formatAmount(amount)}
                 </span>
               </div>
@@ -528,7 +582,7 @@ export const QRDisplay = ({
   };
 
   const showStaticFooter = Boolean(
-    currentAccountNumber || currentBankName || transferAppUrl || !isSharedView || onRescan || feedback,
+    currentAccountNumber || currentBankName || !isSharedView || onRescan || feedback,
   );
   const canOpenAccountPicker = !isSharedView && (canSwitch || Boolean(onManageAccounts));
 
@@ -536,7 +590,7 @@ export const QRDisplay = ({
     if (!showStaticFooter) return null;
 
     return (
-      <div className="shrink-0 p-5 pt-5 relative space-y-3">
+      <div className="shrink-0 p-5 pt-3 relative space-y-3">
         {feedback && (
           <div
             role="status"
@@ -592,27 +646,20 @@ export const QRDisplay = ({
           </div>
         )}
 
-        {transferAppUrl && (
-          <a
-            href={transferAppUrl}
-            {...(isIntentUrl(transferAppUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
-            onClick={() => haptic()}
+        {isSharedView ? (
+          <button
+            type="button"
+            onClick={handleDownloadImage}
             className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
           >
-            <ExternalLink size={18} aria-hidden="true" />
-            {t.scan.openBankApp}
-          </a>
-        )}
-
-        {!isSharedView && (
+            <Download size={18} aria-hidden="true" />
+            <span>{t.share.downloadImage}</span>
+          </button>
+        ) : (
           <button
             type="button"
             onClick={() => shareMenu.open()}
-            className={`w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl active:scale-98 action-transition font-semibold focus-visible:outline-hidden focus-visible:ring-2 ${
-              transferAppUrl
-                ? 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100'
-                : 'btn-accent shadow-xs focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950'
-            }`}
+            className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
           >
             <Share2 size={18} aria-hidden="true" />
             <span>{t.qr.share}</span>
@@ -660,7 +707,7 @@ export const QRDisplay = ({
           >
             <div className={`flex-1 flex flex-col min-h-0 ${canSwitch ? 'select-none' : ''}`}>
               {/* Header */}
-              <div className="shrink-0 px-5 pt-5 pb-3">
+              <div className="shrink-0 px-5 pt-4 pb-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
@@ -694,7 +741,7 @@ export const QRDisplay = ({
                 {canSwitch && (
                   <>
                     <div
-                      className="pointer-events-none absolute left-2 z-10 -translate-y-1/2 sm:left-3"
+                      className="pointer-events-none absolute left-1.5 z-10 -translate-y-1/2 sm:left-2"
                       style={{ top: carouselArrowTop }}
                     >
                       <button
@@ -703,12 +750,12 @@ export const QRDisplay = ({
                         aria-label={t.qr.switchPrev}
                         className={carouselArrowButtonClass}
                       >
-                        <ChevronLeft size={18} aria-hidden="true" />
+                        <ChevronLeft size={16} aria-hidden="true" />
                       </button>
                     </div>
 
                     <div
-                      className="pointer-events-none absolute right-2 z-10 -translate-y-1/2 sm:right-3"
+                      className="pointer-events-none absolute right-1.5 z-10 -translate-y-1/2 sm:right-2"
                       style={{ top: carouselArrowTop }}
                     >
                       <button
@@ -717,7 +764,7 @@ export const QRDisplay = ({
                         aria-label={t.qr.switchNext}
                         className={carouselArrowButtonClass}
                       >
-                        <ChevronRight size={18} aria-hidden="true" />
+                        <ChevronRight size={16} aria-hidden="true" />
                       </button>
                     </div>
                   </>
@@ -772,7 +819,7 @@ export const QRDisplay = ({
           onShareLink={handleShareLink}
           onProtectedLink={handleProtectedLink}
           onCopyImage={supportsClipboardWrite ? handleCopyImage : undefined}
-          onShareImage={handleShareImage}
+          onShareImage={supportsFileShare ? handleShareImage : undefined}
           onDownloadImage={handleDownloadImage}
           supportsNativeShare={supportsNativeShare}
         />
@@ -822,7 +869,7 @@ export const QRDisplay = ({
           showBankName={showBankNameSetting}
           accountNumber={currentAccountNumber}
           bankCode={currentBankCode}
-          showAccount={Boolean(currentAccountNumber)}
+          showAccount={showAccountSetting && Boolean(currentAccountNumber)}
           accountRevealed={accountRevealed}
           dotStyle={dotStyle}
           eyeStyle={eyeStyle}

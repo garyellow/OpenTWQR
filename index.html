@@ -37,8 +37,8 @@
               el.content = '#0c0c0e';
             });
           }
-          // Apply accent hue from persisted store
-          var hue = typeof (s.state && s.state.accentHue) === 'number' ? s.state.accentHue : 216;
+          // Apply accent hue from persisted store only when custom accent is enabled
+          var hue = (s.state && s.state.accentEnabled && typeof s.state.accentHue === 'number') ? s.state.accentHue : 216;
           var r = document.documentElement.style;
           r.setProperty('--accent-hue', String(hue));
           r.setProperty('--accent', 'oklch(55% 0.15 ' + hue + ')');

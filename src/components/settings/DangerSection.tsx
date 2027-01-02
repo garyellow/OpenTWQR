@@ -32,6 +32,7 @@ export const DangerSection = () => {
       useQRSettingsStore.persist.clearStorage(),
       useUrlSchemeStore.persist.clearStorage(),
       clearLastActiveTimestamp(),
+      typeof caches !== 'undefined' ? caches.delete('opentwqr-share-target') : Promise.resolve(),
     ]);
 
     try {

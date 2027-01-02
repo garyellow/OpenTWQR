@@ -2,8 +2,9 @@ import { useState, useMemo, useCallback } from 'react';
 import { QrCode, Save, X, AlertCircle } from 'lucide-react';
 import { BankSelect } from '../accounts/BankSelect';
 import { AnimatedModal } from '../ui/AnimatedModal';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { QRDisplay } from './QRDisplay';
-import { generateTWQR, isValidAccount, isShortAccount, normalizeAccountNumber, stripCompanySuffix } from '../../utils/twqr';
+import { formatAccountInputPreview, generateTWQR, isValidAccount, isShortAccount, normalizeAccountNumber, stripCompanySuffix } from '../../utils/twqr';
 import { useBanksStore } from '../../stores/useBanksStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
@@ -31,6 +32,7 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   const [showQR, setShowQR] = useState(false);
+  const [confirmShortAccount, setConfirmShortAccount] = useState(false);
   const [saved, setSaved] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
 
@@ -76,10 +78,15 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
       return;
     }
 
+    if (!isValidAccount(accountNumber) && isShortAccount(accountNumber)) {
+      setConfirmShortAccount(true);
+      return;
+    }
+
     haptic();
     setHasGenerated(true);
     setShowQR(true);
-  }, [bankCode, isAccountUsable, t]);
+  }, [accountNumber, bankCode, isAccountUsable, t]);
 
   const handleSave = useCallback(() => {
     if (saved || !bankCode || !isAccountUsable) return;
@@ -110,9 +117,9 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
       <AnimatedModal
         onClose={onClose}
         overlayClass="z-50"
-        cardClass="max-w-sm"
+        cardClass="max-w-sm max-h-app-modal overflow-y-auto"
         ariaLabelledby="quick-qr-title"
-        disableFocusTrap={showQR}
+        disableFocusTrap={showQR || confirmShortAccount}
       >
         {(requestClose) => (
           <div className="p-6 space-y-5">
@@ -163,11 +170,22 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
                   setHasGenerated(false);
                 }}
                 placeholder={t.form.accountPlaceholder}
-                className={inputClass}
+                className={`${inputClass} font-mono tracking-wider`}
               />
-              <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-1.5 ml-1">
-                {t.form.accountHint}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mt-1.5 mx-1 text-xs text-zinc-500 dark:text-zinc-400">
+                {accountNumber.length > 0 ? (
+                  <>
+                    <span className="font-mono tracking-wider text-zinc-600 dark:text-zinc-300">
+                      {formatAccountInputPreview(accountNumber)}
+                    </span>
+                    <span className="tabular-nums shrink-0">
+                      {t.form.accountDigitCount(accountNumber.length)}
+                    </span>
+                  </>
+                ) : (
+                  <span>{t.form.accountHint}</span>
+                )}
+              </div>
             </div>
 
             {/* Amount (optional) */}
@@ -202,8 +220,12 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
                   className={`${inputClass} pl-12`}
                 />
               </div>
-              <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-1.5 ml-1">
-                {t.amount.zeroHint}
+              <p className={`text-xs mt-1.5 ml-1 ${
+                numAmount > 50_000
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}>
+                {numAmount > 50_000 ? t.amount.nonDesignatedHint : t.amount.zeroHint}
               </p>
             </div>
 
@@ -246,6 +268,23 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
           </div>
         )}
       </AnimatedModal>
+
+      {/* Short-account confirmation before generating QR */}
+      {confirmShortAccount && (
+        <ConfirmDialog
+          title={t.form.shortAccountConfirmTitle}
+          description={t.form.shortAccountWarn(accountNumber.length)}
+          confirmLabel={t.common.confirm}
+          onConfirm={() => {
+            setConfirmShortAccount(false);
+            haptic();
+            setHasGenerated(true);
+            setShowQR(true);
+          }}
+          onCancel={() => setConfirmShortAccount(false)}
+          variant="warning"
+        />
+      )}
 
       {/* QR Display overlay */}
       {showQR && qrString && shareData && (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { AlertCircle, CameraOff, ImagePlus, Zap, ZapOff } from 'lucide-react';
+import { AlertCircle, CameraOff, Flashlight, ImagePlus } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
+import { decodeQrFromImageBlob, decodeWithJsQR, loadJsQR } from '../../utils/qrDecode';
 
 interface QRScannerProps {
   onScan: (result: string) => void;
@@ -9,49 +10,6 @@ interface QRScannerProps {
 
 const SCAN_INTERVAL_MS = 120;
 const FALLBACK_VIDEO_MAX_DIM = 640;
-const FALLBACK_IMAGE_MAX_DIM = 1600;
-
-type JsQRDecoder = typeof import('jsqr').default;
-let cachedJsQR: Promise<JsQRDecoder> | null = null;
-
-const loadJsQR = (): Promise<JsQRDecoder> => {
-  if (!cachedJsQR) {
-    cachedJsQR = import('jsqr').then((mod) => mod.default);
-  }
-  return cachedJsQR;
-};
-
-/**
- * Decode a QR code from an ImageBitmap or HTMLVideoElement using a reusable
- * offscreen canvas + lazy-loaded jsQR (used when native BarcodeDetector is
- * unavailable, e.g. iOS Safari and Firefox).
- */
-async function decodeWithJsQR(
-  source: ImageBitmap | HTMLVideoElement,
-  sourceWidth: number,
-  sourceHeight: number,
-  maxDim: number,
-  reusableCanvas?: HTMLCanvasElement,
-): Promise<string | null> {
-  if (sourceWidth <= 0 || sourceHeight <= 0) return null;
-
-  const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
-  const width = Math.max(1, Math.round(sourceWidth * scale));
-  const height = Math.max(1, Math.round(sourceHeight * scale));
-
-  const canvas = reusableCanvas ?? document.createElement('canvas');
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
-
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-
-  ctx.drawImage(source, 0, 0, width, height);
-  const imageData = ctx.getImageData(0, 0, width, height);
-  const jsQR = await loadJsQR();
-  const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' });
-  return decoded?.data || null;
-}
 
 /**
  * Camera-based QR code scanner using the native BarcodeDetector API when
@@ -224,33 +182,12 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
       if (!file) return;
 
       try {
-        const bitmap = await createImageBitmap(file);
-
-        try {
-          if (typeof BarcodeDetector !== 'undefined') {
-            const detector = new BarcodeDetector({ formats: ['qr_code'] });
-            const results = await detector.detect(bitmap);
-            if (results.length > 0 && results[0].rawValue) {
-              onScan(results[0].rawValue);
-              return;
-            }
-          }
-
-          const decoded = await decodeWithJsQR(
-            bitmap,
-            bitmap.width,
-            bitmap.height,
-            FALLBACK_IMAGE_MAX_DIM,
-          );
-          if (decoded) {
-            onScan(decoded);
-            return;
-          }
-
-          setError('no-qr-found');
-        } finally {
-          bitmap.close();
+        const decoded = await decodeQrFromImageBlob(file);
+        if (decoded) {
+          onScan(decoded);
+          return;
         }
+        setError('no-qr-found');
       } catch {
         setError('decode-failed');
       } finally {
@@ -473,10 +410,15 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
           <button
             type="button"
             onClick={toggleTorch}
-            className="p-3.5 min-h-12 min-w-12 flex items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md border border-white/15 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/80"
+            aria-pressed={torchOn}
+            className={`p-3.5 min-h-12 min-w-12 flex items-center justify-center rounded-full backdrop-blur-md border active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/80 ${
+              torchOn
+                ? 'bg-white text-zinc-900 border-white shadow-lg'
+                : 'bg-black/50 text-white border-white/15'
+            }`}
             aria-label={torchOn ? t.scan.torchOff : t.scan.torchOn}
           >
-            {torchOn ? <ZapOff size={20} aria-hidden="true" /> : <Zap size={20} aria-hidden="true" />}
+            <Flashlight size={20} aria-hidden="true" />
           </button>
         )}
         <label className="inline-flex items-center gap-2 px-5 py-3 min-h-12 rounded-full bg-black/50 text-white text-sm font-medium backdrop-blur-md border border-white/15 cursor-pointer active:scale-95 action-transition focus-within:outline-hidden focus-within:ring-2 focus-within:ring-white/80">
