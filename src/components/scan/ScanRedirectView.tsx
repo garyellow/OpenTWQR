@@ -37,7 +37,7 @@ interface ScanRedirectViewProps {
 /**
  * Unified scan result page for parsed TWQR personal transfer codes.
  *
- * Shows a clean transfer summary card, concise fee/same-bank indicator (tap ⓘ
+ * Shows a clean transfer summary card, concise fee/same-bank indicator (tap ?
  * for full fee tiers), optional configured transfer apps (auto-copying the
  * account number for non-prefill apps), and direct Copy / Show QR / Rescan
  * actions.

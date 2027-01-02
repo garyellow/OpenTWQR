@@ -10,7 +10,7 @@ import { shouldAutoFocusTextInput } from '../../utils/shouldAutoFocusTextInput';
 import { removeInvisibleChars } from '../../utils/twqr';
 
 /**
- * QR Code display settings — rendered as a single row in PersonalizationSection.
+ * QR Code display settings — rendered as a single row in AppearanceSection.
  * Clicking opens a settings modal to customize logo, account visibility, label, and style.
  */
 export const QRCodeSection = () => {

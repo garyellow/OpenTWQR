@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect, useCallback, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X, ChevronDown, Building2 } from 'lucide-react';
 import { useBanksStore } from '../../stores/useBanksStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
@@ -51,10 +52,13 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
   useEffect(() => {
     if (!panelToggle.isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        requestClose();
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [panelToggle.isOpen, requestClose]);
 
   useEffect(() => {
@@ -113,8 +117,8 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
         </button>
       </div>
 
-      {/* Full-screen solid panel — solid bg prevents ghost frames from parent modals */}
-      {panelToggle.isOpen && (
+      {/* Full-screen solid panel — portaled to body so parent modal transforms cannot trap fixed positioning */}
+      {panelToggle.isOpen && createPortal(
         <div
           ref={panelRef}
           role="dialog"
@@ -189,7 +193,7 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
                   onClick={() => {
                     requestClose(() => onChange(bank.code));
                   }}
-                  className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl action-transition active:scale-98 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 [content-visibility:auto] [contain-intrinsic-size:auto_52px] ${
+                  className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl action-transition active:scale-98 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
                     value === bank.code
                       ? 'chip-accent shadow-xs'
                       : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
@@ -230,7 +234,8 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

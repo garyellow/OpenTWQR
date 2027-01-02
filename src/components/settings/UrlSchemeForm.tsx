@@ -32,9 +32,9 @@ interface UrlSchemeFormProps {
  * Full-screen task form for adding/editing a bank transfer URL configuration.
  *
  * On Android, offers three input modes:
- *   1. Intent Parse — paste from Shortcut Maker to target a specific Activity.
- *   2. Manifest — paste AndroidManifest.xml from App Manager to auto-detect BROWSABLE deep links.
- *   3. Manual URL — free-form transfer URL with placeholder support.
+ *   1. Manual URL — free-form transfer URL with placeholder support (default).
+ *   2. Intent Parse — paste from Shortcut Maker to target a specific Activity.
+ *   3. Manifest — paste AndroidManifest.xml from App Manager to auto-detect BROWSABLE deep links.
  *
  * On non-Android, only the manual URL mode is shown.
  */
