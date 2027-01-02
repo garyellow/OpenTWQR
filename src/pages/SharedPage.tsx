@@ -5,7 +5,7 @@ import { parseShareUrl } from '../utils/share';
 import { generateTWQR, stripCompanySuffix } from '../utils/twqr';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
-import { Unlink, Lock, Clock } from 'lucide-react';
+import { Unlink, Lock, Clock, Eye, EyeOff } from 'lucide-react';
 import type { ParseShareResult } from '../types';
 import { shouldAutoFocusTextInput } from '../utils/shouldAutoFocusTextInput';
 
@@ -18,6 +18,7 @@ export const SharedPage = () => {
 
   const [result, setResult] = useState<ParseShareResult | null>(null);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isDecrypting, setIsDecrypting] = useState(false);
   const allowAutoFocus = useMemo(() => shouldAutoFocusTextInput(), []);
 
@@ -88,21 +89,32 @@ export const SharedPage = () => {
           </p>
         </div>
         <div className="w-full max-w-xs space-y-3">
-          <input
-            type="password"
-            name="sharedPassword"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handlePasswordSubmit();
-            }}
-            placeholder={t.shared.passwordPlaceholder}
-            aria-label={t.shared.passwordLabel}
-            aria-describedby={result.status === 'wrong-password' ? 'shared-pw-error' : undefined}
-            autoFocus={allowAutoFocus}
-            autoComplete="off"
-            className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-4 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs text-center"
-          />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="sharedPassword"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handlePasswordSubmit();
+              }}
+              placeholder={t.shared.passwordPlaceholder}
+              aria-label={t.shared.passwordLabel}
+              aria-describedby={result.status === 'wrong-password' ? 'shared-pw-error' : undefined}
+              autoFocus={allowAutoFocus}
+              autoComplete="off"
+              className="w-full bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl px-12 py-4 text-base text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 focus-visible:border-zinc-900 dark:focus-visible:border-zinc-100 input-transition shadow-xs text-center"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? t.common.hidePassword : t.common.showPassword}
+              aria-pressed={showPassword}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
           {result.status === 'wrong-password' && (
             <div
               id="shared-pw-error"

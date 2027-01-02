@@ -215,6 +215,11 @@ export const ScanRedirectView = ({
                 </span>
               </div>
             )}
+            {parsed.amount > 50_000 && (
+              <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 rounded-xl leading-relaxed">
+                {t.scan.highAmountHint}
+              </p>
+            )}
           </div>
 
           {/* Contextual account / same-bank indicator + clickable fee info trigger */}
@@ -323,9 +328,9 @@ export const ScanRedirectView = ({
                 <button
                   type="button"
                   onClick={handleCopyAccount}
-                  className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                  className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
                 >
-                  {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                  {copied ? <Check size={16} className="shrink-0" aria-hidden="true" /> : <Copy size={16} className="shrink-0" aria-hidden="true" />}
                   <span className="truncate">{copied ? t.scan.copiedAccount : t.scan.copyAccount}</span>
                 </button>
                 <button
@@ -334,9 +339,9 @@ export const ScanRedirectView = ({
                     haptic();
                     onShowQR();
                   }}
-                  className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                  className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
                 >
-                  <QrCode size={16} aria-hidden="true" />
+                  <QrCode size={16} className="shrink-0" aria-hidden="true" />
                   <span className="truncate">{t.scan.showQR}</span>
                 </button>
               </div>
@@ -368,27 +373,27 @@ export const ScanRedirectView = ({
                     haptic();
                     onShowQR();
                   }}
-                  className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                  className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
                 >
-                  <QrCode size={16} aria-hidden="true" />
+                  <QrCode size={16} className="shrink-0" aria-hidden="true" />
                   <span className="truncate">{t.scan.showQR}</span>
                 </button>
                 {canSaveAccount ? (
                   <button
                     type="button"
                     onClick={onSaveAccount}
-                    className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                    className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
                   >
-                    <UserPlus size={16} aria-hidden="true" />
+                    <UserPlus size={16} className="shrink-0" aria-hidden="true" />
                     <span className="truncate">{t.scan.saveAsAccount}</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleCopyTransferInfo}
-                    className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+                    className="flex items-center justify-center gap-1.5 py-3.5 px-2.5 rounded-xl font-semibold text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 min-w-0"
                   >
-                    {copiedInfo ? <Check size={16} aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
+                    {copiedInfo ? <Check size={16} className="shrink-0" aria-hidden="true" /> : <FileText size={16} className="shrink-0" aria-hidden="true" />}
                     <span className="truncate">{copiedInfo ? t.scan.copiedTransferInfo : t.scan.copyTransferInfo}</span>
                   </button>
                 )}

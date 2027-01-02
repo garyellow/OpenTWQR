@@ -90,6 +90,15 @@ export const formatAccountDisplay = (accountNumber: string): string => {
 };
 
 /**
+ * Format raw typed account digits in 4-digit visual chunks without adding
+ * leading zeros (e.g. `1234567890` → `1234 5678 90`) for live proofreading.
+ */
+export const formatAccountInputPreview = (accountNumber: string): string => {
+  if (!accountNumber) return '';
+  return accountNumber.replace(/(.{4})(?=.)/g, '$1 ');
+};
+
+/**
  * Remove invisible/control characters that may be pasted from external sources.
  * Prevents zero-width spaces, control chars, and directional overrides
  * from corrupting QR code data or account numbers.

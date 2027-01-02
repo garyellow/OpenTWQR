@@ -34,7 +34,7 @@ export const BottomNav = () => {
             replace
             onClick={() => haptic()}
             title={labels[labelKey]}
-            className={({ isActive }) => `flex flex-1 max-w-24 min-h-11 min-w-18 flex-col items-center justify-center gap-0.5 rounded-2xl px-3 py-1.5 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 active:scale-95 ${
+            className={({ isActive }) => `flex flex-1 min-w-0 max-w-24 min-h-11 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-1.5 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 active:scale-95 ${
               isActive
                 ? 'shadow-xs'
                 : 'hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70'
@@ -49,7 +49,7 @@ export const BottomNav = () => {
               <>
                 <Icon
                   size={21}
-                  className={isActive ? '' : 'text-zinc-400 dark:text-zinc-500'}
+                  className={isActive ? 'shrink-0' : 'shrink-0 text-zinc-400 dark:text-zinc-500'}
                   style={
                     isActive
                       ? { color: 'var(--ca)' }
@@ -58,7 +58,7 @@ export const BottomNav = () => {
                   aria-hidden="true"
                 />
                 <span
-                  className={`text-[11px] font-semibold leading-tight ${
+                  className={`text-[11px] font-semibold leading-tight max-w-full truncate ${
                     isActive ? '' : 'text-zinc-400 dark:text-zinc-500'
                   }`}
                   style={

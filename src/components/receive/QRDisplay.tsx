@@ -454,7 +454,7 @@ export const QRDisplay = ({
   }, [currentShareData, linkExpiry, linkPassword, copyToClipboard, showFeedback, linkSettingsToggle, t]);
 
   const accountActionButtonClass =
-    'flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-60 disabled:cursor-default disabled:hover:bg-zinc-50 disabled:dark:hover:bg-zinc-900/70';
+    'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-60 disabled:cursor-default disabled:hover:bg-zinc-50 disabled:dark:hover:bg-zinc-900/70';
   const carouselArrowButtonClass =
     'pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200/80 bg-white/94 text-zinc-500 shadow-sm backdrop-blur-sm hover:text-zinc-900 hover:bg-white dark:border-zinc-700/70 dark:bg-zinc-900/92 dark:text-zinc-300 dark:hover:text-zinc-100 dark:hover:bg-zinc-900 active:scale-95 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100';
   const carouselArrowTop = useMemo(() => {
@@ -512,8 +512,8 @@ export const QRDisplay = ({
           <div className="space-y-2.5 w-full">
             {amount != null && amount > 0 ? (
               <div className="flex items-baseline justify-center gap-0.5">
-                <span className="text-2xl font-semibold" style={{ color: 'var(--ca)' }}>NT$</span>
-                <span className="text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                <span className="text-[clamp(1.125rem,5vw,1.5rem)] font-semibold shrink-0" style={{ color: 'var(--ca)' }}>NT$</span>
+                <span className="text-[clamp(1.75rem,8vw,2.25rem)] font-bold tracking-tight text-zinc-900 dark:text-zinc-100 truncate" style={{ fontVariantNumeric: 'tabular-nums' }}>
                   {formatAmount(amount)}
                 </span>
               </div>

@@ -278,18 +278,18 @@ export const ReceivePage = () => {
 
       <main id="receive-main" className="flex-1 flex flex-col min-h-0 max-w-md lg:max-w-lg mx-auto w-full pb-safe">
         {/* Header */}
-        <header className="shrink-0 flex justify-between items-center px-6 py-4 [@media(max-height:720px)]:py-2.5 pt-[calc(1rem+env(safe-area-inset-top))] [@media(max-height:720px)]:pt-[calc(0.625rem+env(safe-area-inset-top))]">
-          <h1>
-            <OpenTWQRLogo className="h-8 [@media(max-height:720px)]:h-7 w-auto" />
+        <header className="shrink-0 flex justify-between items-center gap-3 px-6 py-4 [@media(max-height:720px)]:py-2.5 pt-[calc(1rem+env(safe-area-inset-top))] [@media(max-height:720px)]:pt-[calc(0.625rem+env(safe-area-inset-top))]">
+          <h1 className="min-w-0 shrink">
+            <OpenTWQRLogo className="h-[30px] [@media(max-height:720px)]:h-[26px] w-auto max-w-full" />
           </h1>
           <button
             type="button"
             onClick={() => setShowQuickAccess(true)}
             aria-label={t.receive.quickAccess}
             title={t.receive.quickAccessDesc}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-10 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 action-transition shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+            className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-2 min-h-10 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 action-transition shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
           >
-            <Zap size={14} style={{ color: 'var(--ca)' }} aria-hidden="true" />
+            <Zap size={14} className="shrink-0" style={{ color: 'var(--ca)' }} aria-hidden="true" />
             <span>{t.receive.quickAccessShort}</span>
           </button>
         </header>

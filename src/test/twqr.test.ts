@@ -7,6 +7,7 @@ import {
   formatAmount,
   maskAccount,
   formatAccountDisplay,
+  formatAccountInputPreview,
   removeInvisibleChars,
   stripCompanySuffix,
   normalizeAccountNumber,
@@ -152,6 +153,14 @@ describe('formatAccountDisplay', () => {
 
   it('returns empty for empty string', () => {
     expect(formatAccountDisplay('')).toBe('');
+  });
+});
+
+describe('formatAccountInputPreview', () => {
+  it('groups typed digits every 4 characters without adding leading zeros', () => {
+    expect(formatAccountInputPreview('1234567890')).toBe('1234 5678 90');
+    expect(formatAccountInputPreview('1234')).toBe('1234');
+    expect(formatAccountInputPreview('')).toBe('');
   });
 });
 

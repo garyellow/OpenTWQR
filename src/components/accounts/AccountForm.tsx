@@ -4,7 +4,7 @@ import { useAppStore } from '../../stores/useAppStore';
 import { useBanksStore } from '../../stores/useBanksStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import type { BankAccount } from '../../types';
-import { isValidAccount, isShortAccount, normalizeAccountNumber } from '../../utils/twqr';
+import { formatAccountInputPreview, isValidAccount, isShortAccount, normalizeAccountNumber } from '../../utils/twqr';
 import { resolveIconSrc } from '../../utils/favicon';
 import { AlertCircle, ChevronDown, ChevronRight, Globe } from 'lucide-react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -169,9 +169,20 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
           aria-errormessage={errorTarget === 'account' ? formErrorId : undefined}
           className={`${inputClass} text-lg font-mono tracking-widest`}
         />
-        <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-2 ml-1">
-          {t.form.accountHint}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mt-2 mx-1 text-xs text-zinc-500 dark:text-zinc-400">
+          {accountNumber.length > 0 ? (
+            <>
+              <span className="font-mono tracking-wider text-zinc-600 dark:text-zinc-300">
+                {formatAccountInputPreview(accountNumber)}
+              </span>
+              <span className="tabular-nums shrink-0">
+                {t.form.accountDigitCount(accountNumber.length)}
+              </span>
+            </>
+          ) : (
+            <span>{t.form.accountHint}</span>
+          )}
+        </div>
       </div>
 
       <div>

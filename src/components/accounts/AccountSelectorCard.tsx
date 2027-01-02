@@ -39,7 +39,7 @@ export const AccountSelectorCard = ({
     ? 'gap-3 px-3 py-2.5'
     : 'gap-3 sm:gap-4 px-3 sm:px-4 py-3.5 [@media(max-height:720px)]:py-2.5';
   const titleClass = compact ? 'text-sm' : 'text-base';
-  const subtitleClass = compact ? 'text-xs mt-0.5' : 'text-xs sm:text-sm mt-0.5';
+  const subtitleClass = compact ? 'text-xs mt-0.5' : 'text-[clamp(0.75rem,3.4vw,0.875rem)] mt-0.5';
   const captionClass = compact ? 'text-[11px] mt-1' : 'text-xs mt-1';
   const iconSize = compact ? 'sm' : 'md';
 

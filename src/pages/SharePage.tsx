@@ -1,5 +1,6 @@
 import { useSearchParams, useNavigate, Navigate } from 'react-router';
 import { parseTWQR, isTWQR } from '../utils/parseTwqr';
+import { isOwnShareUrl } from '../utils/share';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { BankIcon } from '../components/accounts/BankIcon';
@@ -7,27 +8,6 @@ import { resolveIconSrc } from '../utils/favicon';
 import { formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../utils/twqr';
 import { haptic } from '../utils/haptics';
 import { UserPlus, CreditCard, Banknote, StickyNote } from 'lucide-react';
-
-/**
- * Returns true when `value` looks like one of our own encrypted share URLs,
- * i.e. matches `<origin>/s/<base64url>#<base64url>`.
- *
- * The `#` arrives percent-encoded (%23) in the query-parameter value, but
- * `URLSearchParams.get()` decodes it back to `#` before we see it here, so
- * we can simply parse it with the `URL` constructor.
- */
-function isOwnShareUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (
-      url.origin === window.location.origin &&
-      /^\/s\/[A-Za-z0-9_-]+$/.test(url.pathname) &&
-      url.hash.length > 1
-    );
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Web Share Target landing page — `/share?text=<shared-text>`.
