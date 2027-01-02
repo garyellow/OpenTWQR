@@ -4,7 +4,7 @@ import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { BankIcon } from '../components/accounts/BankIcon';
 import { AnimatedModal } from '../components/ui/AnimatedModal';
-import { ArrowLeft, Plus, ChevronRight, Trash2, FlaskConical, Building2, X, CircleHelp, Smartphone, FileText, Link2 } from 'lucide-react';
+import { ArrowLeft, Plus, ChevronRight, Trash2, FlaskConical, X, CircleHelp, Smartphone, FileText, Link2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { haptic } from '../utils/haptics';
 import { buildBankUrl, isAndroid } from '../utils/urlScheme';
@@ -166,7 +166,7 @@ export const PaymentLinksPage = () => {
         ) : (
         <div className="space-y-6 pb-24">
           <section className="space-y-3">
-            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 tracking-wider px-1">
+            <h2 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider px-1">
               {t.urlScheme.configuredTitle}
             </h2>
             <div className="app-surface overflow-hidden shadow-xs divide-y divide-zinc-100 dark:divide-zinc-800/50">
@@ -376,9 +376,11 @@ export const PaymentLinksPage = () => {
               <div className="space-y-4">
                 {/* Fixed bank info */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/50 dark:border-zinc-700/50 rounded-xl">
-                  <div className="w-8 h-8 rounded-lg bg-zinc-200/80 dark:bg-zinc-700/80 flex items-center justify-center shrink-0">
-                    <Building2 size={16} className="text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
-                  </div>
+                  <BankIcon
+                    bankUrl={bankByCode.get(testingConfig.bankCode)?.url}
+                    bankCode={testingConfig.bankCode}
+                    size="sm"
+                  />
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
                       {testingName}

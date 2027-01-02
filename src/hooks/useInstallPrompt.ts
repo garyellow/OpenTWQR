@@ -85,8 +85,10 @@ export function useInstallPrompt(): InstallPromptState {
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       deferredPromptRef.current = e as BeforeInstallPromptEvent;
+      if (showTimerRef.current) window.clearTimeout(showTimerRef.current);
       // Delay showing to let the user orient themselves first
       showTimerRef.current = window.setTimeout(() => {
+        if (isDismissed() || isStandalone()) return;
         setPlatform('chromium');
         setCanShow(true);
       }, SHOW_DELAY_MS);
@@ -97,6 +99,7 @@ export function useInstallPrompt(): InstallPromptState {
     // --- iOS Safari path ---
     if (detectIOSSafari()) {
       showTimerRef.current = window.setTimeout(() => {
+        if (isDismissed() || isStandalone()) return;
         setPlatform('ios');
         setCanShow(true);
       }, SHOW_DELAY_MS);

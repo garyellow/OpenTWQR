@@ -217,7 +217,7 @@ const zhTW = {
     institutionNameTitle: '顯示機構名稱',
     institutionNameDesc: 'QR Code 下方標示金融機構名稱',
     customNameTitle: '預設卡片抬頭',
-    customNameDesc: 'QR Code 上方顯示預設抬頭文字（僅顯示於卡片）',
+    customNameDesc: '在 QR Code 上方顯示抬頭文字（不寫入條碼）',
     customNamePlaceholder: '例如：小明…',
     customNameModalTitle: '預設卡片抬頭',
     customNameClear: '清除',

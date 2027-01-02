@@ -106,7 +106,7 @@ export const useThemeStore = create<ThemeState>()(
       onRehydrateStorage: () => (state) => {
         if (state) {
           applyTheme(state.mode);
-          applyAccentHue(state.accentHue ?? DEFAULT_HUE);
+          applyAccentHue(state.accentEnabled ? (state.accentHue ?? DEFAULT_HUE) : DEFAULT_HUE);
         }
       },
     },

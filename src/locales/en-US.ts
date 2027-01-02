@@ -219,7 +219,7 @@ const enUS: Translations = {
     institutionNameTitle: 'Show Institution Name',
     institutionNameDesc: 'Show institution name below QR Code',
     customNameTitle: 'Default Card Heading',
-    customNameDesc: 'Show a default heading above the QR Code (card only)',
+    customNameDesc: 'Show heading text above the QR Code (not encoded in QR)',
     customNamePlaceholder: 'e.g., John…',
     customNameModalTitle: 'Default Card Heading',
     customNameClear: 'Clear',

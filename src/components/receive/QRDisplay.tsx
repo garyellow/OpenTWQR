@@ -209,10 +209,10 @@ export const QRDisplay = ({
     bankLine: showBankNameSetting && currentBankName && currentBankCode
       ? `(${currentBankCode}) ${currentBankName}`
       : undefined,
-    accountLine: currentAccountNumber && accountRevealed
+    accountLine: showAccountSetting && currentAccountNumber && accountRevealed
       ? currentAccountNumber
       : undefined,
-  }), [accountRevealed, currentAccountNumber, currentBankCode, currentBankName, showBankNameSetting, trimmedCustomName]);
+  }), [accountRevealed, currentAccountNumber, currentBankCode, currentBankName, showAccountSetting, showBankNameSetting, trimmedCustomName]);
 
   const { isClosing, requestClose, onAnimationEnd } = useDelayedClose(onClose, { historyBack: true });
 
@@ -541,6 +541,16 @@ export const QRDisplay = ({
                 />
               </button>
             </div>
+            {showBankNameSetting && card.bankName && card.bankCode && (
+              <p className="text-xs text-zinc-400 text-center mt-2.5 leading-tight">
+                ({card.bankCode}) {card.bankName}
+              </p>
+            )}
+            {showAccountSetting && card.accountNumber && accountRevealed && (
+              <p className={`font-mono text-xs text-zinc-400 text-center leading-tight ${showBankNameSetting && card.bankName && card.bankCode ? 'mt-0.5' : 'mt-2.5'}`}>
+                {card.accountNumber}
+              </p>
+            )}
             <Maximize2
               size={13}
               aria-hidden="true"
@@ -859,7 +869,7 @@ export const QRDisplay = ({
           showBankName={showBankNameSetting}
           accountNumber={currentAccountNumber}
           bankCode={currentBankCode}
-          showAccount={Boolean(currentAccountNumber)}
+          showAccount={showAccountSetting && Boolean(currentAccountNumber)}
           accountRevealed={accountRevealed}
           dotStyle={dotStyle}
           eyeStyle={eyeStyle}

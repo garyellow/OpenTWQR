@@ -6,7 +6,7 @@ interface BankIconProps {
   /** Official bank website/homepage — used only as favicon fallback when iconUrl is absent. */
   bankUrl?: string;
   bankCode: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'base' | 'md';
   /** Extra Tailwind classes for the outer wrapper. */
   className?: string;
 }
@@ -42,9 +42,13 @@ export const BankIcon = ({
 
   const showImage = Boolean(src && src !== erroredSrc);
   const imgReady = loadedSrc === src;
-  const iconPixelSize = size === 'sm' ? 32 : 48;
+  const iconPixelSize = size === 'sm' ? 32 : size === 'base' ? 40 : 48;
 
-  const containerClass = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-12 h-12 text-sm';
+  const containerClass = size === 'sm'
+    ? 'w-8 h-8 text-xs'
+    : size === 'base'
+      ? 'w-10 h-10 text-xs'
+      : 'w-12 h-12 text-sm';
   const radiusClass = size === 'sm' ? 'rounded-lg' : 'rounded-xl';
   const bgClass = 'bg-zinc-50 dark:bg-zinc-800 border-zinc-100 dark:border-zinc-700/50';
   const textClass = 'text-zinc-700 dark:text-zinc-300';

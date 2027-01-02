@@ -93,13 +93,13 @@ export const QRFullscreen = ({ value, amount, bankName, note, onExit, qrCenterIm
           </div>
           {/* Bank name + code below QR inside white card */}
           {showBankName && bankName && bankCode && (
-            <p className="text-xs text-zinc-400 text-center mt-2 leading-tight">
+            <p className="text-xs text-zinc-400 text-center mt-2.5 leading-tight">
               ({bankCode}) {bankName}
             </p>
           )}
           {/* Account number — only rendered when revealed so the white card stays symmetrical */}
           {showAccount && accountNumber && accountRevealed && (
-            <p className="font-mono text-xs text-zinc-400 text-center mt-0.5 leading-tight">
+            <p className={`font-mono text-xs text-zinc-400 text-center leading-tight ${showBankName && bankName && bankCode ? 'mt-0.5' : 'mt-2.5'}`}>
               {accountNumber}
             </p>
           )}
