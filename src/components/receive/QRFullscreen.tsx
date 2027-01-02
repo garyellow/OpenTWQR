@@ -34,7 +34,7 @@ interface QRFullscreenProps {
 
 /**
  * Full-black QR Code view for face-to-face transfer scanning.
- * Includes Screen Wake Lock and landscape-aware sizing.
+ * Landscape-aware sizing; Screen Wake Lock is held by parent QRDisplay.
  */
 export const QRFullscreen = ({ value, amount, bankName, note, onExit, qrCenterImage, customName, showBankName, accountNumber, bankCode, showAccount, accountRevealed = false, dotStyle = 'square', eyeStyle = 'square' }: QRFullscreenProps) => {
   const t = useLocaleStore((s) => s.t);

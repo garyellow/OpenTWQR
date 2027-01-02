@@ -31,19 +31,19 @@ export const TaskPage = ({
       </a>
 
       <header className="sticky top-0 z-20 bg-zinc-50/85 dark:bg-zinc-950/85 backdrop-blur-xl border-b border-zinc-200/50 dark:border-zinc-800/50 pt-safe">
-        <div className="px-4 sm:px-6 py-4 flex items-start gap-3">
+        <div className={`px-4 sm:px-6 py-3 flex ${description ? 'items-start' : 'items-center'} gap-2`}>
           <button
             type="button"
             onClick={onDismiss}
             aria-label={t.common.back}
             title={t.common.back}
-            className="mt-0.5 p-2.5 min-w-11 min-h-11 flex items-center justify-center rounded-full text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50 transition-colors shrink-0"
+            className="p-2.5 min-w-11 min-h-11 flex items-center justify-center rounded-full text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50 transition-colors shrink-0"
           >
             <ArrowLeft size={20} aria-hidden="true" />
           </button>
 
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 text-balance">
+          <div className={`min-w-0 flex-1 ${description ? 'pt-2' : ''}`}>
+            <h1 className="text-xl font-bold leading-7 tracking-tight text-zinc-900 dark:text-zinc-100 text-balance">
               {title}
             </h1>
             {description && (

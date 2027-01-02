@@ -247,15 +247,8 @@ export const ScanPage = () => {
     onRescan: handleRescan,
   } : null;
 
-  const pageHeaderTitle = parsed
-    ? t.scan.transferTitle
-    : isUnsupportedTwqr
-      ? t.scan.unsupportedTwqrTitle
-      : isMerchantQr
-        ? t.scan.merchantTitle
-        : isBackupQr
-          ? t.scan.backupTitle
-          : t.scan.rawResult;
+  const hasSpecialNotice = isUnsupportedTwqr || isMerchantQr || isBackupQr || Boolean(externalUrlHost);
+  const pageHeaderTitle = parsed ? t.scan.transferTitle : t.scan.rawResult;
 
   /* ---------- Layout ---------- */
   return (
@@ -354,9 +347,11 @@ export const ScanPage = () => {
                     </div>
                   </div>
                 ) : null}
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wide font-medium mb-3">
-                  {t.scan.rawResult}
-                </p>
+                {!hasSpecialNotice && (
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 uppercase tracking-wide font-medium mb-3">
+                    {t.scan.rawResult}
+                  </p>
+                )}
                 <p className="text-zinc-900 dark:text-zinc-100 break-all font-mono text-sm leading-relaxed select-all max-h-36 overflow-y-auto">
                   {effectiveScanResult}
                 </p>

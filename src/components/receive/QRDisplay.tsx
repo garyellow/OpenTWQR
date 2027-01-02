@@ -3,13 +3,12 @@ import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useDelayedClose } from '../../hooks/useDelayedClose';
 import { useAnimatedToggle } from '../../hooks/useAnimatedToggle';
-import { X, Share2, Check, Eye, EyeOff, Copy, ExternalLink, ScanLine, ChevronLeft, ChevronRight, Maximize2, Download } from 'lucide-react';
+import { X, Share2, Check, Eye, EyeOff, Copy, ScanLine, ChevronLeft, ChevronRight, Maximize2, Download } from 'lucide-react';
 import { WebCryptoUnavailableError } from '../../utils/crypto';
 import { formatCurrency, formatAmount, formatAccountDisplay, maskAccount } from '../../utils/twqr';
 import { buildShareUrl } from '../../utils/share';
 import { canvasToBlob, downloadBlob } from '../../utils/qrImage';
 import { haptic } from '../../utils/haptics';
-import { isIntentUrl } from '../../utils/urlScheme';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useScrollLock } from '../../hooks/useScrollLock';
 import { QRFullscreen } from './QRFullscreen';
@@ -40,8 +39,6 @@ interface QRDisplayProps {
   isSharedView?: boolean;
   /** Bank favicon / icon URL for centre logo when logo type is 'bank'. */
   bankIconUrl?: string;
-  /** Configured transfer-app URL shown only in scan-result context. */
-  transferAppUrl?: string;
   /** When provided, a "重新掃描" button is shown and the modal acts as a scan result view. */
   onRescan?: () => void;
   /** Override the modal header title (defaults to t.qr.title). */
@@ -67,7 +64,6 @@ export const QRDisplay = ({
   onClose,
   isSharedView = false,
   bankIconUrl,
-  transferAppUrl,
   onRescan,
   title,
   cards,
@@ -221,6 +217,16 @@ export const QRDisplay = ({
   const { isClosing, requestClose, onAnimationEnd } = useDelayedClose(onClose, { historyBack: true });
 
   const supportsNativeShare = typeof navigator.share === 'function';
+  const supportsFileShare = useMemo(() => {
+    if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function' || typeof File === 'undefined') {
+      return false;
+    }
+    try {
+      return navigator.canShare({ files: [new File([], 'qr.png', { type: 'image/png' })] });
+    } catch {
+      return false;
+    }
+  }, []);
   const supportsClipboardWrite = typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
 
   useFocusTrap(modalRef, !shareMenu.isOpen && !linkSettingsToggle.isOpen && !isFullscreen && !showAccountPicker);
@@ -566,7 +572,7 @@ export const QRDisplay = ({
   };
 
   const showStaticFooter = Boolean(
-    currentAccountNumber || currentBankName || transferAppUrl || !isSharedView || onRescan || feedback,
+    currentAccountNumber || currentBankName || !isSharedView || onRescan || feedback,
   );
   const canOpenAccountPicker = !isSharedView && (canSwitch || Boolean(onManageAccounts));
 
@@ -630,18 +636,6 @@ export const QRDisplay = ({
           </div>
         )}
 
-        {transferAppUrl && (
-          <a
-            href={transferAppUrl}
-            {...(isIntentUrl(transferAppUrl) ? { target: '_blank', rel: 'noreferrer' } : {})}
-            onClick={() => haptic()}
-            className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-          >
-            <ExternalLink size={18} aria-hidden="true" />
-            {t.scan.openBankApp}
-          </a>
-        )}
-
         {isSharedView ? (
           <button
             type="button"
@@ -655,11 +649,7 @@ export const QRDisplay = ({
           <button
             type="button"
             onClick={() => shareMenu.open()}
-            className={`w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl active:scale-98 action-transition font-semibold focus-visible:outline-hidden focus-visible:ring-2 ${
-              transferAppUrl
-                ? 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100'
-                : 'btn-accent shadow-xs focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950'
-            }`}
+            className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
           >
             <Share2 size={18} aria-hidden="true" />
             <span>{t.qr.share}</span>
@@ -819,7 +809,7 @@ export const QRDisplay = ({
           onShareLink={handleShareLink}
           onProtectedLink={handleProtectedLink}
           onCopyImage={supportsClipboardWrite ? handleCopyImage : undefined}
-          onShareImage={handleShareImage}
+          onShareImage={supportsFileShare ? handleShareImage : undefined}
           onDownloadImage={handleDownloadImage}
           supportsNativeShare={supportsNativeShare}
         />

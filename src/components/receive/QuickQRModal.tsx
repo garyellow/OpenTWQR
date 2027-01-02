@@ -220,8 +220,12 @@ export const QuickQRModal = ({ onClose }: QuickQRModalProps) => {
                   className={`${inputClass} pl-12`}
                 />
               </div>
-              <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-1.5 ml-1">
-                {t.amount.zeroHint}
+              <p className={`text-xs mt-1.5 ml-1 ${
+                numAmount > 50_000
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}>
+                {numAmount > 50_000 ? t.amount.nonDesignatedHint : t.amount.zeroHint}
               </p>
             </div>
 

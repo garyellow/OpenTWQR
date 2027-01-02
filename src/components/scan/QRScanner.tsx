@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { AlertCircle, CameraOff, Flashlight, FlashlightOff, ImagePlus } from 'lucide-react';
+import { AlertCircle, CameraOff, Flashlight, ImagePlus } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { decodeQrFromImageBlob, decodeWithJsQR, loadJsQR } from '../../utils/qrDecode';
 
@@ -418,7 +418,7 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
             }`}
             aria-label={torchOn ? t.scan.torchOff : t.scan.torchOn}
           >
-            {torchOn ? <FlashlightOff size={20} aria-hidden="true" /> : <Flashlight size={20} aria-hidden="true" />}
+            <Flashlight size={20} aria-hidden="true" />
           </button>
         )}
         <label className="inline-flex items-center gap-2 px-5 py-3 min-h-12 rounded-full bg-black/50 text-white text-sm font-medium backdrop-blur-md border border-white/15 cursor-pointer active:scale-95 action-transition focus-within:outline-hidden focus-within:ring-2 focus-within:ring-white/80">

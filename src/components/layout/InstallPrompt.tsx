@@ -54,7 +54,7 @@ export const InstallPrompt = ({ enabled = true }: InstallPromptProps) => {
     <div
       role="complementary"
       aria-label={t.install.ariaLabel}
-      className={`fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-90 w-[calc(100%-2.5rem)] max-w-sm motion-reduce:animate-none ${
+      className={`fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2.5rem)] max-w-sm motion-reduce:animate-none ${
         isExiting
           ? 'animate-out slide-out-to-top-4 fade-out duration-300'
           : 'animate-in slide-in-from-top-4 fade-in duration-300'

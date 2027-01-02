@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { ExternalLink, QrCode, Copy, Check, ScanLine, Banknote, StickyNote, Rocket, Eye, EyeOff, FileText } from 'lucide-react';
+import { ExternalLink, QrCode, Copy, Check, ScanLine, Banknote, StickyNote, Rocket, FileText } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
-import { maskAccount, formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../../utils/twqr';
+import { formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../../utils/twqr';
 import { formatBankCaption } from '../../utils/accountPresentation';
 import { BankIcon } from '../accounts/BankIcon';
 import { InfoTip } from '../ui/InfoTip';
@@ -59,7 +59,6 @@ export const ScanRedirectView = ({
   const [copied, setCopied] = useState(false);
   const [copiedInfo, setCopiedInfo] = useState(false);
   const [launchToast, setLaunchToast] = useState<string | null>(null);
-  const [accountRevealed, setAccountRevealed] = useState(true);
   const copyTimerRef = useRef<number | null>(null);
   const infoTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -160,20 +159,9 @@ export const ScanRedirectView = ({
                   {parsed.bankCode}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 mt-1">
-                <p className="text-sm text-zinc-600 dark:text-zinc-300 font-mono tracking-wide truncate">
-                  {accountRevealed ? formatAccountDisplay(parsed.accountNumber) : maskAccount(parsed.accountNumber)}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setAccountRevealed((prev) => !prev)}
-                  aria-label={accountRevealed ? t.qr.hideAccount : t.qr.revealAccount}
-                  aria-pressed={accountRevealed}
-                  className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-500 shrink-0"
-                >
-                  {accountRevealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-                </button>
-              </div>
+              <p className="text-sm text-zinc-600 dark:text-zinc-300 font-mono tracking-wide mt-1 truncate">
+                {formatAccountDisplay(parsed.accountNumber)}
+              </p>
             </div>
           </div>
 
@@ -242,7 +230,13 @@ export const ScanRedirectView = ({
                 {t.qr.safetyReminder}
               </span>
             )}
-            <InfoTip variant="info" title={t.scan.feeInfoTitle} size={15} className="p-1.5 -mr-1 shrink-0">
+            <InfoTip
+              variant="info"
+              title={t.scan.feeInfoTitle}
+              label={t.scan.feeTriggerLabel}
+              size={13}
+              className="px-2 py-1 -mr-1 text-xs font-medium rounded-full bg-zinc-100/80 dark:bg-zinc-800/80 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 shrink-0"
+            >
               <div className="space-y-3 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
                 <div className="flex items-start gap-2.5">
                   <span className="inline-block w-2 h-2 rounded-full mt-2 shrink-0 bg-emerald-500" />
