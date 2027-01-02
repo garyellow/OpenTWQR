@@ -179,6 +179,9 @@ const enUS: Translations = {
     duplicateWarn: 'An account with the same institution and number already exists. Add anyway?',
     addAnyway: 'Add Anyway',
     saveShort: 'Save Anyway',
+    importFromQr: 'Auto-fill from Bank QR Image',
+    importFromQrNotTwqr: 'Not a personal TWQR bank transfer code. Please choose a receiving QR image from your banking app.',
+    importFromQrFilled: 'Institution & account auto-filled from QR image — verify before saving',
   },
 
   /* ─── BankSelect ───────────────────────────────────────── */
@@ -450,8 +453,8 @@ const enUS: Translations = {
     copiedAccount: 'Account copied',
     copyTransferInfo: 'Copy Details',
     copiedTransferInfo: 'Details copied',
-    saveAsAccount: 'Save Account',
     savedAccountBadge: 'Already in My Accounts',
+    expiredQrHint: 'This QR Code has passed its embedded expiry. You can still copy the account number or ask the sender for a new code.',
     copyRaw: 'Copy',
     copied: 'Copied',
     rescan: 'Scan Again',
@@ -657,6 +660,9 @@ const enUS: Translations = {
     addAccountDesc: 'Add to your accounts list for quick QR generation',
     pay: 'Go to Transfer',
     payDesc: 'View transfer details and copy account or open QR Code',
+    decodingImage: 'Reading QR Code from image…',
+    noQrInImageTitle: 'No QR Code Found',
+    noQrInImageDesc: 'No readable QR Code was found in the shared image. Make sure the QR Code is clear and uncropped.',
   },
   /* ─── DangerSection ─────────────────────────────────── */
   danger: {

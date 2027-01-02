@@ -3,7 +3,7 @@ import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useDelayedClose } from '../../hooks/useDelayedClose';
 import { useAnimatedToggle } from '../../hooks/useAnimatedToggle';
-import { X, Share2, Check, Eye, EyeOff, Copy, ExternalLink, ScanLine, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import { X, Share2, Check, Eye, EyeOff, Copy, ExternalLink, ScanLine, ChevronLeft, ChevronRight, Maximize2, Download } from 'lucide-react';
 import { WebCryptoUnavailableError } from '../../utils/crypto';
 import { formatCurrency, formatAmount, formatAccountDisplay, maskAccount } from '../../utils/twqr';
 import { buildShareUrl } from '../../utils/share';
@@ -415,7 +415,7 @@ export const QRDisplay = ({
     } catch {
       showFeedback(t.share.downloadFailed);
     }
-    shareMenu.close();
+    if (shareMenu.isOpen) shareMenu.close();
   }, [getExportCanvas, qrSize, exportLabels, shareMenu, showFeedback, t]);
 
   const handleCopyImage = useCallback(async () => {
@@ -609,7 +609,16 @@ export const QRDisplay = ({
           </a>
         )}
 
-        {!isSharedView && (
+        {isSharedView ? (
+          <button
+            type="button"
+            onClick={handleDownloadImage}
+            className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+          >
+            <Download size={18} aria-hidden="true" />
+            <span>{t.share.downloadImage}</span>
+          </button>
+        ) : (
           <button
             type="button"
             onClick={() => shareMenu.open()}

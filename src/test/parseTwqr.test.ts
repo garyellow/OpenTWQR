@@ -93,6 +93,15 @@ describe('parseTWQR', () => {
     const result = parseTWQR(qr);
     expect(result?.note).toBeUndefined();
   });
+
+  it('parses optional D97 expiry timestamp in Taiwan time (UTC+8)', () => {
+    const qr = 'TWQRP://xn--gmqw5ax42ad01c/158/02/V1?D5=812&D6=0000001234567890&D97=20250101120000';
+    const result = parseTWQR(qr);
+    expect(result?.expiresAt).toBe(Date.parse('2025-01-01T12:00:00+08:00'));
+
+    const invalidExpiry = 'TWQRP://xn--gmqw5ax42ad01c/158/02/V1?D5=812&D6=0000001234567890&D97=bad';
+    expect(parseTWQR(invalidExpiry)?.expiresAt).toBeUndefined();
+  });
 });
 
 describe('isTWQR', () => {

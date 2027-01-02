@@ -177,6 +177,9 @@ const zhTW = {
     duplicateWarn: '此機構帳號已有相同紀錄，確定要再新增嗎？',
     addAnyway: '仍要新增',
     saveShort: '確認儲存',
+    importFromQr: '從銀行 QR 圖片自動填入',
+    importFromQrNotTwqr: '這不是個人銀行轉帳用的 TWQR 條碼，請選擇銀行 App 產生的收款 QR Code 圖片',
+    importFromQrFilled: '已從 QR 圖片自動填入機構與帳號，請核對無誤後儲存',
   },
 
   /* ─── BankSelect ───────────────────────────────────────── */
@@ -448,8 +451,8 @@ const zhTW = {
     copiedAccount: '已複製帳號',
     copyTransferInfo: '複製完整資訊',
     copiedTransferInfo: '已複製轉帳資訊',
-    saveAsAccount: '存為我的帳戶',
     savedAccountBadge: '已儲存於我的帳戶',
+    expiredQrHint: '此 QR Code 內含的有效期限已過；若銀行 App 無法掃碼，仍可複製帳號轉帳或請對方重發。',
     copyRaw: '複製內容',
     copied: '已複製',
     rescan: '重新掃描',
@@ -656,6 +659,9 @@ const zhTW = {
     addAccountDesc: '加入收款帳戶清單，方便下次產生 QR Code',
     pay: '前往轉帳',
     payDesc: '查看轉帳資訊，並複製帳號或開啟 QR Code',
+    decodingImage: '正在辨識圖片中的 QR Code…',
+    noQrInImageTitle: '圖片中找不到 QR Code',
+    noQrInImageDesc: '分享的圖片中未偵測到可用的 QR Code，請確認圖片清晰且完整包含條碼。',
   },
   /* ─── DangerSection ─────────────────────────────────── */
   danger: {

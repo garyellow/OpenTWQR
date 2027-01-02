@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { AlertCircle, CameraOff, Flashlight, FlashlightOff, ImagePlus } from 'lucide-react';
 import { useLocaleStore } from '../../stores/useLocaleStore';
+import { decodeQrFromImageBlob, decodeWithJsQR, loadJsQR } from '../../utils/qrDecode';
 
 interface QRScannerProps {
   onScan: (result: string) => void;
@@ -9,49 +10,6 @@ interface QRScannerProps {
 
 const SCAN_INTERVAL_MS = 120;
 const FALLBACK_VIDEO_MAX_DIM = 640;
-const FALLBACK_IMAGE_MAX_DIM = 1600;
-
-type JsQRDecoder = typeof import('jsqr').default;
-let cachedJsQR: Promise<JsQRDecoder> | null = null;
-
-const loadJsQR = (): Promise<JsQRDecoder> => {
-  if (!cachedJsQR) {
-    cachedJsQR = import('jsqr').then((mod) => mod.default);
-  }
-  return cachedJsQR;
-};
-
-/**
- * Decode a QR code from an ImageBitmap or HTMLVideoElement using a reusable
- * offscreen canvas + lazy-loaded jsQR (used when native BarcodeDetector is
- * unavailable, e.g. iOS Safari and Firefox).
- */
-async function decodeWithJsQR(
-  source: ImageBitmap | HTMLVideoElement,
-  sourceWidth: number,
-  sourceHeight: number,
-  maxDim: number,
-  reusableCanvas?: HTMLCanvasElement,
-): Promise<string | null> {
-  if (sourceWidth <= 0 || sourceHeight <= 0) return null;
-
-  const scale = Math.min(1, maxDim / Math.max(sourceWidth, sourceHeight));
-  const width = Math.max(1, Math.round(sourceWidth * scale));
-  const height = Math.max(1, Math.round(sourceHeight * scale));
-
-  const canvas = reusableCanvas ?? document.createElement('canvas');
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
-
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-
-  ctx.drawImage(source, 0, 0, width, height);
-  const imageData = ctx.getImageData(0, 0, width, height);
-  const jsQR = await loadJsQR();
-  const decoded = jsQR(imageData.data, width, height, { inversionAttempts: 'attemptBoth' });
-  return decoded?.data || null;
-}
 
 /**
  * Camera-based QR code scanner using the native BarcodeDetector API when
@@ -224,33 +182,12 @@ export const QRScanner = ({ onScan, active }: QRScannerProps) => {
       if (!file) return;
 
       try {
-        const bitmap = await createImageBitmap(file);
-
-        try {
-          if (typeof BarcodeDetector !== 'undefined') {
-            const detector = new BarcodeDetector({ formats: ['qr_code'] });
-            const results = await detector.detect(bitmap);
-            if (results.length > 0 && results[0].rawValue) {
-              onScan(results[0].rawValue);
-              return;
-            }
-          }
-
-          const decoded = await decodeWithJsQR(
-            bitmap,
-            bitmap.width,
-            bitmap.height,
-            FALLBACK_IMAGE_MAX_DIM,
-          );
-          if (decoded) {
-            onScan(decoded);
-            return;
-          }
-
-          setError('no-qr-found');
-        } finally {
-          bitmap.close();
+        const decoded = await decodeQrFromImageBlob(file);
+        if (decoded) {
+          onScan(decoded);
+          return;
         }
+        setError('no-qr-found');
       } catch {
         setError('decode-failed');
       } finally {

@@ -5,8 +5,11 @@ import { useBanksStore } from '../../stores/useBanksStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import type { BankAccount } from '../../types';
 import { formatAccountInputPreview, isValidAccount, isShortAccount, normalizeAccountNumber } from '../../utils/twqr';
+import { parseTWQR } from '../../utils/parseTwqr';
+import { decodeQrFromImageBlob } from '../../utils/qrDecode';
 import { resolveIconSrc } from '../../utils/favicon';
-import { AlertCircle, ChevronDown, ChevronRight, Globe } from 'lucide-react';
+import { haptic } from '../../utils/haptics';
+import { AlertCircle, Check, ChevronDown, ChevronRight, Globe, ImagePlus } from 'lucide-react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 type PendingConfirmation = 'short-account' | 'duplicate' | null;
@@ -30,9 +33,11 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
   const [iconError, setIconError] = useState(false);
   const [error, setError] = useState('');
   const [errorTarget, setErrorTarget] = useState<ErrorTarget>(null);
+  const [qrImportNotice, setQrImportNotice] = useState('');
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation>(null);
   const bankTriggerRef = useRef<HTMLButtonElement>(null);
   const accountInputRef = useRef<HTMLInputElement>(null);
+  const qrFileInputRef = useRef<HTMLInputElement>(null);
 
   const t = useLocaleStore((s) => s.t);
   const banks = useBanksStore((state) => state.banks);
@@ -63,6 +68,35 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
   const clearError = () => {
     setError('');
     setErrorTarget(null);
+  };
+
+  const handleImportQrImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    clearError();
+    setQrImportNotice('');
+    setPendingConfirmation(null);
+
+    try {
+      const decoded = await decodeQrFromImageBlob(file);
+      if (!decoded) {
+        setError(t.scan.noQRFound);
+        return;
+      }
+      const parsed = parseTWQR(decoded);
+      if (!parsed) {
+        setError(t.form.importFromQrNotTwqr);
+        return;
+      }
+      haptic();
+      setBankCode(parsed.bankCode);
+      setAccountNumber(normalizeAccountNumber(parsed.accountNumber));
+      setQrImportNotice(t.form.importFromQrFilled);
+    } catch {
+      setError(t.scan.decodeFailed);
+    } finally {
+      if (qrFileInputRef.current) qrFileInputRef.current.value = '';
+    }
   };
 
   const checkDuplicateAndSubmit = () => {
@@ -126,6 +160,32 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {!editingId && (
+        <div className="space-y-2.5">
+          <label className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900/60 border border-dashed border-zinc-300 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 cursor-pointer active:scale-99 action-transition focus-within:outline-hidden focus-within:ring-2 focus-within:ring-zinc-900 dark:focus-within:ring-zinc-100">
+            <ImagePlus size={16} className="shrink-0" style={{ color: 'var(--ca)' }} aria-hidden="true" />
+            <span>{t.form.importFromQr}</span>
+            <input
+              ref={qrFileInputRef}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={handleImportQrImage}
+            />
+          </label>
+          {qrImportNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-3.5 py-2.5 rounded-xl border border-emerald-200/50 dark:border-emerald-500/20 text-xs font-medium animate-in fade-in duration-200"
+            >
+              <Check size={15} className="shrink-0" aria-hidden="true" />
+              <span>{qrImportNotice}</span>
+            </div>
+          )}
+        </div>
+      )}
+
       <div>
         <BankSelect
           value={bankCode}

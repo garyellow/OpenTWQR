@@ -1,20 +1,64 @@
+import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate, Navigate } from 'react-router';
 import { parseTWQR, isTWQR } from '../utils/parseTwqr';
 import { isOwnShareUrl } from '../utils/share';
+import { decodeQrFromImageBlob } from '../utils/qrDecode';
 import { useBanksStore } from '../stores/useBanksStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { BankIcon } from '../components/accounts/BankIcon';
 import { resolveIconSrc } from '../utils/favicon';
 import { formatAccountDisplay, formatCurrency, stripCompanySuffix } from '../utils/twqr';
 import { haptic } from '../utils/haptics';
-import { UserPlus, CreditCard, Banknote, StickyNote } from 'lucide-react';
+import { UserPlus, CreditCard, Banknote, StickyNote, ImageOff } from 'lucide-react';
+
+const SHARE_CACHE_NAME = 'opentwqr-share-target';
+
+type SharedContent =
+  | { type: 'otwqr'; text: string }
+  | { type: 'twqr'; text: string }
+  | { type: 'shareurl'; text: string }
+  | { type: 'raw'; text: string }
+  | { type: 'unknown' };
+
+function classifySharedCandidates(candidates: string[], allowRawFallback: boolean): SharedContent {
+  let shareUrlCandidate = '';
+
+  for (const candidate of candidates) {
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith('OTWQR')) {
+      return { type: 'otwqr', text: trimmed };
+    }
+    if (isTWQR(trimmed)) {
+      return { type: 'twqr', text: trimmed };
+    }
+    if (!shareUrlCandidate && isOwnShareUrl(trimmed)) {
+      shareUrlCandidate = trimmed;
+    }
+  }
+
+  if (shareUrlCandidate) {
+    return { type: 'shareurl', text: shareUrlCandidate };
+  }
+
+  if (allowRawFallback) {
+    const first = candidates.map((c) => c.trim()).find(Boolean);
+    if (first) return { type: 'raw', text: first };
+  }
+
+  return { type: 'unknown' };
+}
 
 /**
- * Web Share Target landing page — `/share?text=<shared-text>`.
+ * Web Share Target landing page — `/share?text=...` or `/share?imageKey=...`
+ * (posted via Service Worker from Web Share Target Level 2).
+ *
  * Routes shared content to the appropriate handler based on content type:
+ *  - Shared QR image          → decode QR offline, then classify below
  *  - OTWQR backup string      → Import task page
  *  - TWQR QR code string      → disambiguation (save account vs. pay)
  *  - OpenTWQR share URL       → redirect to /s/:data#fragment (SharedPage)
+ *  - Other decoded QR payload → ScanPage smart handler (merchant QR / link)
  *  - Otherwise                → redirect home
  */
 export const SharePage = () => {
@@ -23,54 +67,114 @@ export const SharePage = () => {
   const t = useLocaleStore((s) => s.t);
   const banks = useBanksStore((s) => s.banks);
 
-  const candidates = [
-    params.get('text'),
-    params.get('url'),
-    params.get('title'),
-  ].filter(Boolean) as string[];
+  const imageKey = params.get('imageKey');
+  const [imageState, setImageState] = useState<'idle' | 'loading' | 'decoded' | 'no-qr'>(() =>
+    imageKey ? 'loading' : 'idle',
+  );
+  const [decodedFromImage, setDecodedFromImage] = useState('');
 
-  let sharedText = '';
-  let contentType: 'otwqr' | 'twqr' | 'shareurl' | 'unknown' = 'unknown';
+  useEffect(() => {
+    if (!imageKey) return;
+    let cancelled = false;
 
-  for (const candidate of candidates) {
-    const trimmed = candidate.trim();
-    if (trimmed.startsWith('OTWQR')) {
-      sharedText = trimmed;
-      contentType = 'otwqr';
-      break;
-    }
-    if (isTWQR(trimmed)) {
-      sharedText = trimmed;
-      contentType = 'twqr';
-      break;
-    }
-    // Detect an encrypted OpenTWQR payment-link URL shared from another device.
-    // URLSearchParams.get() already percent-decodes the value, so the `#`
-    // fragment separator is restored from %23 before we reach this check.
-    if (contentType === 'unknown' && isOwnShareUrl(trimmed)) {
-      sharedText = trimmed;
-      contentType = 'shareurl';
-      // Don't break — a later candidate might be a higher-priority OTWQR/TWQR string.
-    }
+    (async () => {
+      try {
+        const cache = await caches.open(SHARE_CACHE_NAME);
+        const match = await cache.match(imageKey);
+        await cache.delete(imageKey);
+
+        if (!match) {
+          if (!cancelled) setImageState('no-qr');
+          return;
+        }
+
+        const blob = await match.blob();
+        const decoded = await decodeQrFromImageBlob(blob);
+        if (cancelled) return;
+
+        if (decoded) {
+          setDecodedFromImage(decoded);
+          setImageState('decoded');
+        } else {
+          setImageState('no-qr');
+        }
+      } catch {
+        if (!cancelled) setImageState('no-qr');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [imageKey]);
+
+  /* Decoding shared image */
+  if (imageKey && imageState === 'loading') {
+    return (
+      <div
+        className="min-h-app-screen flex flex-col items-center justify-center p-8 gap-4 bg-zinc-50 dark:bg-zinc-950"
+        role="status"
+      >
+        <div className="w-8 h-8 border-2 border-zinc-300 dark:border-zinc-600 border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin" />
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t.shareTarget.decodingImage}</p>
+      </div>
+    );
   }
 
-  if (!sharedText || contentType === 'unknown') return <Navigate to="/" replace />;
+  /* Shared image had no readable QR Code */
+  if (imageKey && imageState === 'no-qr') {
+    return (
+      <div className="min-h-app-screen flex flex-col items-center justify-center p-8 gap-6 bg-zinc-50 dark:bg-zinc-950 text-center">
+        <div className="w-20 h-20 rounded-2xl flex items-center justify-center bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800 shadow-xs">
+          <ImageOff size={36} className="text-zinc-400 dark:text-zinc-500" aria-hidden="true" />
+        </div>
+        <div className="space-y-2 max-w-xs">
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
+            {t.shareTarget.noQrInImageTitle}
+          </h1>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            {t.shareTarget.noQrInImageDesc}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/', { replace: true, viewTransition: true })}
+          className="w-full max-w-xs py-3.5 btn-accent font-semibold rounded-xl active:scale-98 action-transition shadow-xs"
+        >
+          {t.common.goHome}
+        </button>
+      </div>
+    );
+  }
 
-  // Encrypted share URL → hand off to SharedPage which handles decryption.
-  if (contentType === 'shareurl') {
-    const { pathname, hash } = new URL(sharedText);
+  const candidates = imageKey
+    ? [decodedFromImage]
+    : ([params.get('text'), params.get('url'), params.get('title')].filter(Boolean) as string[]);
+
+  const content = classifySharedCandidates(candidates, Boolean(imageKey));
+
+  if (content.type === 'unknown') return <Navigate to="/" replace />;
+
+  if (content.type === 'shareurl') {
+    const { pathname, hash } = new URL(content.text);
     return <Navigate to={`${pathname}${hash}`} replace />;
   }
 
-  if (contentType === 'otwqr') {
-    return <Navigate to="/import" replace state={{ initialText: sharedText }} />;
+  if (content.type === 'otwqr') {
+    return <Navigate to="/import" replace state={{ initialText: content.text }} />;
   }
 
-  const parsed = parseTWQR(sharedText);
+  if (content.type === 'raw') {
+    return <Navigate to="/scan" replace state={{ preloadedResult: content.text }} />;
+  }
+
+  const parsed = parseTWQR(content.text);
   if (!parsed) return <Navigate to="/" replace />;
 
   const bank = banks.find((b) => b.code === parsed.bankCode);
   const bankIconUrl = bank?.url ? resolveIconSrc(bank.url) : undefined;
+  // A TWQR carrying an amount or note is almost always a payment request rather than a static own-account QR.
+  const preferPayAction = parsed.amount > 0 || Boolean(parsed.note);
 
   const handleAddAccount = () => {
     haptic();
@@ -88,9 +192,48 @@ export const SharePage = () => {
     haptic();
     navigate('/scan', {
       replace: true,
-      state: { preloadedResult: sharedText },
+      state: { preloadedResult: content.text },
     });
   };
+
+  const primaryBtnClass =
+    'w-full flex items-center gap-4 px-5 py-4 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950';
+  const secondaryBtnClass =
+    'w-full flex items-center gap-4 px-5 py-4 rounded-xl font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100';
+
+  const payButton = (
+    <button
+      key="pay"
+      type="button"
+      onClick={handlePay}
+      className={preferPayAction ? primaryBtnClass : secondaryBtnClass}
+    >
+      <CreditCard size={20} className="shrink-0" aria-hidden="true" />
+      <div className="text-left">
+        <div className="text-base">{t.shareTarget.pay}</div>
+        <div className={`text-xs font-normal ${preferPayAction ? 'opacity-75' : 'text-zinc-500 dark:text-zinc-400'}`}>
+          {t.shareTarget.payDesc}
+        </div>
+      </div>
+    </button>
+  );
+
+  const addAccountButton = (
+    <button
+      key="add"
+      type="button"
+      onClick={handleAddAccount}
+      className={preferPayAction ? secondaryBtnClass : primaryBtnClass}
+    >
+      <UserPlus size={20} className="shrink-0" aria-hidden="true" />
+      <div className="text-left">
+        <div className="text-base">{t.shareTarget.addAccount}</div>
+        <div className={`text-xs font-normal ${preferPayAction ? 'text-zinc-500 dark:text-zinc-400' : 'opacity-75'}`}>
+          {t.shareTarget.addAccountDesc}
+        </div>
+      </div>
+    </button>
+  );
 
   return (
     <div className="min-h-app-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 px-safe pb-safe p-5">
@@ -139,31 +282,17 @@ export const SharePage = () => {
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-4">{t.shareTarget.prompt}</p>
         </div>
 
-        {/* Save as own account */}
-        <button
-          type="button"
-          onClick={handleAddAccount}
-          className="w-full flex items-center gap-4 px-5 py-4 rounded-xl btn-accent active:scale-98 action-transition shadow-xs font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
-        >
-          <UserPlus size={20} className="shrink-0" aria-hidden="true" />
-          <div className="text-left">
-            <div className="text-base">{t.shareTarget.addAccount}</div>
-            <div className="text-xs font-normal opacity-75">{t.shareTarget.addAccountDesc}</div>
-          </div>
-        </button>
-
-        {/* View / pay */}
-        <button
-          type="button"
-          onClick={handlePay}
-          className="w-full flex items-center gap-4 px-5 py-4 rounded-xl font-semibold text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-98 action-transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-        >
-          <CreditCard size={20} className="shrink-0" aria-hidden="true" />
-          <div className="text-left">
-            <div className="text-base">{t.shareTarget.pay}</div>
-            <div className="text-xs font-normal text-zinc-500 dark:text-zinc-400">{t.shareTarget.payDesc}</div>
-          </div>
-        </button>
+        {preferPayAction ? (
+          <>
+            {payButton}
+            {addAccountButton}
+          </>
+        ) : (
+          <>
+            {addAccountButton}
+            {payButton}
+          </>
+        )}
       </div>
     </div>
   );

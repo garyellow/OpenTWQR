@@ -105,21 +105,6 @@ export const ScanPage = () => {
     [accounts, isAlreadySavedAccount, parsed],
   );
 
-  const handleSaveAccount = useCallback(() => {
-    if (!parsed) return;
-    haptic();
-    navigate('/accounts/new', {
-      viewTransition: true,
-      state: {
-        prefill: {
-          bankCode: parsed.bankCode,
-          accountNumber: parsed.accountNumber,
-        },
-        fallbackTo: '/scan',
-      },
-    });
-  }, [navigate, parsed]);
-
   const handleScan = useCallback((value: string) => {
     haptic();
     const trimmed = value.trim();
@@ -418,7 +403,6 @@ export const ScanPage = () => {
               paymentApps={paymentApps}
               isAlreadySavedAccount={isAlreadySavedAccount}
               hasSameBankAccount={hasSameBankAccount}
-              onSaveAccount={handleSaveAccount}
               onShowQR={() => setShowQR(true)}
               onRescan={handleRescan}
             />
