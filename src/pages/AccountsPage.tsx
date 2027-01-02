@@ -2,21 +2,16 @@ import { useState, useCallback, useMemo } from 'react';
 import { useAppStore } from '../stores/useAppStore';
 import { useLocaleStore } from '../stores/useLocaleStore';
 import { AccountCard } from '../components/accounts/AccountCard';
-import { AccountSelectorCard } from '../components/accounts/AccountSelectorCard';
 import { AnimatedModal } from '../components/ui/AnimatedModal';
 import { Plus, Wallet, Trash2, Download } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { useBanksStore } from '../stores/useBanksStore';
 import { haptic } from '../utils/haptics';
-import { maskAccount, stripCompanySuffix } from '../utils/twqr';
-import { formatBankCaption } from '../utils/accountPresentation';
 
 export const AccountsPage = () => {
   const accounts = useAppStore((s) => s.accounts);
   const removeAccount = useAppStore((s) => s.removeAccount);
   const selectAccount = useAppStore((s) => s.selectAccount);
   const selectedAccountId = useAppStore((s) => s.selectedAccountId);
-  const banks = useBanksStore((state) => state.banks);
   const t = useLocaleStore((s) => s.t);
   const navigate = useNavigate();
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -25,27 +20,14 @@ export const AccountsPage = () => {
     setDeletingId(null);
   }, []);
 
-  const bankByCode = useMemo(
-    () => new Map(banks.map((entry) => [entry.code, entry])),
-    [banks],
-  );
-
-  const selectedAccount = useMemo(
-    () => accounts.find((account) => account.id === selectedAccountId) || accounts[0],
-    [accounts, selectedAccountId],
-  );
-
-  const selectedBank = selectedAccount ? bankByCode.get(selectedAccount.bankCode) : undefined;
-  const selectedBankName = stripCompanySuffix(selectedBank?.name || '');
-  const selectedAccountTitle = selectedAccount?.label || selectedBankName || t.receive.myAccount;
-  const selectedAccountCaption = formatBankCaption(selectedBankName, selectedAccount?.bankCode);
+  const effectiveSelectedId = selectedAccountId ?? accounts[0]?.id ?? null;
 
   /** Selecting an account updates the default receiving account in place. */
   const handleSelect = useCallback((id: string) => {
-    if (id === selectedAccountId) return;
+    if (id === effectiveSelectedId) return;
     haptic();
     selectAccount(id);
-  }, [selectAccount, selectedAccountId]);
+  }, [effectiveSelectedId, selectAccount]);
 
   const sortedAccounts = useMemo(
     () => [...accounts].sort((left, right) => {
@@ -141,62 +123,35 @@ export const AccountsPage = () => {
             </div>
           </div>
         ) : (
-          <div className="space-y-8 pb-24">
-            {selectedAccount && (
-              <section className="space-y-3">
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-zinc-500 dark:text-zinc-400">
-                    {t.accounts.currentTitle}
-                  </h2>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400 text-pretty">
-                    {t.accounts.currentDesc}
-                  </p>
-                </div>
+          <div className="space-y-4 pb-24">
+            <div className="space-y-1 px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                {t.accounts.listTitle}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 text-pretty">
+                {t.accounts.listDesc}
+              </p>
+            </div>
 
-                <AccountSelectorCard
-                  title={selectedAccountTitle}
-                  subtitle={maskAccount(selectedAccount.accountNumber)}
-                  caption={selectedAccountCaption}
-                  bankCode={selectedAccount.bankCode}
-                  iconUrl={selectedAccount.iconUrl}
-                  bankUrl={selectedBank?.url}
-                  showDisclosure={false}
+            <div className="grid gap-3.5">
+              {sortedAccounts.map((account) => (
+                <AccountCard
+                  key={account.id}
+                  account={account}
+                  isSelected={effectiveSelectedId === account.id}
+                  onSelect={() => handleSelect(account.id)}
+                  onDelete={(e) => {
+                    e.stopPropagation();
+                    setDeletingId(account.id);
+                  }}
+                  onEdit={(e) => {
+                    e.stopPropagation();
+                    haptic();
+                    navigate(`/accounts/${account.id}/edit`, { viewTransition: true, state: { fallbackTo: '/accounts' } });
+                  }}
                 />
-              </section>
-            )}
-
-            {sortedAccounts.length > 0 && (
-              <section className="space-y-3">
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-zinc-500 dark:text-zinc-400">
-                    {t.accounts.listTitle}
-                  </h2>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400 text-pretty">
-                    {t.accounts.listDesc}
-                  </p>
-                </div>
-
-                <div className="grid gap-4">
-                  {sortedAccounts.map((account) => (
-                    <AccountCard
-                      key={account.id}
-                      account={account}
-                      isSelected={selectedAccountId === account.id}
-                      onSelect={() => handleSelect(account.id)}
-                      onDelete={(e) => {
-                        e.stopPropagation();
-                        setDeletingId(account.id);
-                      }}
-                      onEdit={(e) => {
-                        e.stopPropagation();
-                        haptic();
-                        navigate(`/accounts/${account.id}/edit`, { viewTransition: true, state: { fallbackTo: '/accounts' } });
-                      }}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+              ))}
+            </div>
           </div>
         )}
       </main>

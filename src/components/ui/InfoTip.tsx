@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { CircleHelp, TriangleAlert, CircleAlert, X } from 'lucide-react';
+import { CircleHelp, TriangleAlert, X } from 'lucide-react';
 import { AnimatedModal } from './AnimatedModal';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 
-type InfoTipVariant = 'info' | 'caution' | 'danger';
+type InfoTipVariant = 'info' | 'caution';
 
 interface InfoTipProps {
   /** Modal title */
@@ -12,7 +12,7 @@ interface InfoTipProps {
   content?: string;
   /** Rich body content — takes precedence over content */
   children?: ReactNode;
-  /** 'info' = ? circle (accent), 'caution' = ! triangle (amber), 'danger' = ! circle (red) */
+  /** 'info' = ? circle (accent), 'caution' = ! triangle (amber) */
   variant?: InfoTipVariant;
   /** Trigger icon size (default: 13) */
   size?: number;
@@ -22,23 +22,19 @@ interface InfoTipProps {
 const ICONS = {
   info: CircleHelp,
   caution: TriangleAlert,
-  danger: CircleAlert,
 } as const;
 
 const BTN_COLORS: Record<InfoTipVariant, string> = {
   info: 'text-zinc-400 dark:text-zinc-500 hover:text-zinc-600 dark:hover:text-zinc-300',
   caution: 'text-amber-500 dark:text-amber-400 hover:text-amber-600 dark:hover:text-amber-300',
-  danger: 'text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300',
 };
 
 const ICON_BG: Partial<Record<InfoTipVariant, string>> = {
   caution: 'bg-amber-50 dark:bg-amber-500/10',
-  danger: 'bg-red-50 dark:bg-red-500/10',
 };
 
 const ICON_COLOR: Partial<Record<InfoTipVariant, string>> = {
   caution: 'text-amber-600 dark:text-amber-400',
-  danger: 'text-red-600 dark:text-red-400',
 };
 
 /**
@@ -47,18 +43,6 @@ const ICON_COLOR: Partial<Record<InfoTipVariant, string>> = {
  * Variants:
  * - `info`    → CircleHelp (?) in accent color — for optional explanations
  * - `caution` → TriangleAlert (!) in amber — for data loss / storage warnings
- * - `danger`  → CircleAlert (!) in red — for destructive action warnings
- *
- * Usage:
- * ```tsx
- * // Simple string content
- * <InfoTip title="Feature name" content="Full explanation..." />
- *
- * // Rich/conditional children
- * <InfoTip variant="caution" title="Storage Warning">
- *   <p>{warning}</p>
- * </InfoTip>
- * ```
  */
 export const InfoTip = ({
   title,

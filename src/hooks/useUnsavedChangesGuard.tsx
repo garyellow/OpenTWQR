@@ -35,6 +35,7 @@ export const useUnsavedChangesGuard = ({
   const [pendingBrowserBack, setPendingBrowserBack] = useState(false);
   const whenRef = useRef(when);
   const historyLayerTokenRef = useRef<string>(createHistoryLayerToken('unsaved-changes'));
+  const hasGuardLayerRef = useRef(false);
   const pendingActionAfterLayerPopRef = useRef<(() => void) | null>(null);
   const pendingLayerPopFallbackTimerRef = useRef<number | null>(null);
   const suppressNextPopRef = useRef(false);
@@ -74,6 +75,7 @@ export const useUnsavedChangesGuard = ({
     if (!when || pendingBrowserBack || proceedingRef.current || historyStateHasLayer(window.history.state, token)) return;
 
     pushHistoryLayer(token);
+    hasGuardLayerRef.current = true;
   }, [pendingBrowserBack, when]);
 
   const runProceedingAction = useCallback((action: () => void) => {
@@ -81,6 +83,7 @@ export const useUnsavedChangesGuard = ({
     proceedingRef.current = true;
 
     if (historyStateHasLayer(window.history.state, token)) {
+      hasGuardLayerRef.current = false;
       pendingActionAfterLayerPopRef.current = action;
       window.history.back();
 
@@ -118,6 +121,9 @@ export const useUnsavedChangesGuard = ({
         }, 0);
         return;
       }
+
+      if (!hasGuardLayerRef.current) return;
+      hasGuardLayerRef.current = false;
 
       if (!whenRef.current) {
         suppressNextPopRef.current = true;
@@ -157,6 +163,7 @@ export const useUnsavedChangesGuard = ({
 
     setPendingBrowserBack(false);
     pushHistoryLayer(historyLayerTokenRef.current);
+    hasGuardLayerRef.current = true;
   }, [pendingBrowserBack]);
 
   const handleLeave = useCallback(() => {

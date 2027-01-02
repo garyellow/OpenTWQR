@@ -6,7 +6,7 @@ import { useLocaleStore } from '../../stores/useLocaleStore';
 import type { BankAccount } from '../../types';
 import { isValidAccount, isShortAccount, normalizeAccountNumber } from '../../utils/twqr';
 import { resolveIconSrc } from '../../utils/favicon';
-import { AlertCircle, Globe } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronRight, Globe } from 'lucide-react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 type PendingConfirmation = 'short-account' | 'duplicate' | null;
@@ -26,6 +26,7 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
   const [accountNumber, setAccountNumber] = useState(initialData?.accountNumber || '');
   const [label, setLabel] = useState(initialData?.label || '');
   const [iconUrl, setIconUrl] = useState(initialData?.iconUrl || '');
+  const [showCustomIcon, setShowCustomIcon] = useState(Boolean(initialData?.iconUrl));
   const [iconError, setIconError] = useState(false);
   const [error, setError] = useState('');
   const [errorTarget, setErrorTarget] = useState<ErrorTarget>(null);
@@ -64,6 +65,33 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
     setErrorTarget(null);
   };
 
+  const checkDuplicateAndSubmit = () => {
+    const state = useAppStore.getState();
+    if (state.isDuplicate(bankCode, accountNumber, editingId)) {
+      const num = normalizeAccountNumber(accountNumber);
+      const newLabel = label || '';
+      const exactMatch = state.accounts.some(
+        (a) =>
+          a.bankCode === bankCode &&
+          normalizeAccountNumber(a.accountNumber) === num &&
+          a.id !== editingId &&
+          (a.label || '') === newLabel,
+      );
+
+      if (exactMatch) {
+        setError(t.form.duplicateExact);
+        setErrorTarget('account');
+        accountInputRef.current?.focus({ preventScroll: true });
+        return;
+      }
+
+      setPendingConfirmation('duplicate');
+      return;
+    }
+
+    onSubmit(buildPayload());
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
@@ -87,31 +115,7 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
       return;
     }
 
-    const state = useAppStore.getState();
-    if (state.isDuplicate(bankCode, accountNumber, editingId)) {
-      const num = normalizeAccountNumber(accountNumber);
-      const newLabel = label || '';
-      const exactMatch = state.accounts.some(
-        (a) =>
-          a.bankCode === bankCode &&
-          normalizeAccountNumber(a.accountNumber) === num &&
-          a.id !== editingId &&
-          (a.label || '') === newLabel,
-      );
-
-      if (exactMatch) {
-        setError(t.form.duplicateExact);
-        setErrorTarget('account');
-        accountInputRef.current?.focus({ preventScroll: true });
-        return;
-      }
-
-      // Same bank + account but different label — ask for confirmation
-      setPendingConfirmation('duplicate');
-      return;
-    }
-
-    onSubmit(buildPayload());
+    checkDuplicateAndSubmit();
   };
 
   const resolvedIcon = resolveIconSrc(iconUrl);
@@ -196,42 +200,51 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
       </div>
 
       <div>
-        <label
-          htmlFor="account-icon-url"
-          className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2 ml-1"
+        <button
+          type="button"
+          onClick={() => setShowCustomIcon((prev) => !prev)}
+          aria-expanded={showCustomIcon}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors ml-1 py-1 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
         >
-          {t.form.iconLabel}
-        </label>
-        <div className="relative">
-          {resolvedIcon && !iconError ? (
-            <img
-              src={resolvedIcon}
-              alt=""
-              onError={() => setIconError(true)}
-              className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 rounded-sm object-contain"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <Globe size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 pointer-events-none" aria-hidden="true" />
-          )}
-          <input
-            id="account-icon-url"
-            name="iconUrl"
-            type="url"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={bankUrlPlaceholder}
-            value={iconUrl}
-            onChange={(e) => {
-              setIconUrl(e.target.value);
-              setIconError(false);
-            }}
-            className={`${inputClass} pl-11`}
-          />
-        </div>
-        <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-2 ml-1">
-          {t.form.iconHint}
-        </p>
+          {showCustomIcon
+            ? <ChevronDown size={15} aria-hidden="true" />
+            : <ChevronRight size={15} aria-hidden="true" />}
+          <span>{t.form.iconLabel}</span>
+        </button>
+        {showCustomIcon && (
+          <div className="mt-2">
+            <div className="relative">
+              {resolvedIcon && !iconError ? (
+                <img
+                  src={resolvedIcon}
+                  alt=""
+                  onError={() => setIconError(true)}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 rounded-sm object-contain"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <Globe size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 pointer-events-none" aria-hidden="true" />
+              )}
+              <input
+                id="account-icon-url"
+                name="iconUrl"
+                type="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={bankUrlPlaceholder}
+                value={iconUrl}
+                onChange={(e) => {
+                  setIconUrl(e.target.value);
+                  setIconError(false);
+                }}
+                className={`${inputClass} pl-11`}
+              />
+            </div>
+            <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-2 ml-1">
+              {t.form.iconHint}
+            </p>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -267,7 +280,10 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
           title={t.form.shortAccountConfirmTitle}
           description={t.form.shortAccountWarn(accountNumber.length)}
           confirmLabel={t.form.saveShort}
-          onConfirm={() => onSubmit(buildPayload())}
+          onConfirm={() => {
+            setPendingConfirmation(null);
+            checkDuplicateAndSubmit();
+          }}
           onCancel={() => setPendingConfirmation(null)}
           variant="warning"
         />

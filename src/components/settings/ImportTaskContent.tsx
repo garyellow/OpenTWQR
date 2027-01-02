@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Check, Loader2, Lock, AlertCircle, Pencil, ChevronDown, ChevronRight } from 'lucide-react';
 import { useAppStore } from '../../stores/useAppStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
-import { useThemeStore, applyTheme } from '../../stores/useThemeStore';
+import { useThemeStore } from '../../stores/useThemeStore';
 import { useQRSettingsStore } from '../../stores/useQRSettingsStore';
 import { useUrlSchemeStore } from '../../stores/useUrlSchemeStore';
 import { useBanksStore } from '../../stores/useBanksStore';
@@ -13,6 +13,7 @@ import type { BackupStyle, BackupPreferences } from '../../utils/backup';
 import { haptic } from '../../utils/haptics';
 import { generateId } from '../../utils/generateId';
 import { shouldAutoFocusTextInput } from '../../utils/shouldAutoFocusTextInput';
+import { stripCompanySuffix } from '../../utils/twqr';
 
 interface ImportTaskContentProps {
   onCancel: () => void;
@@ -53,9 +54,7 @@ function applyBackupStyle(style: BackupStyle, selection: { accent: boolean; qr: 
 
 function applyBackupPreferences(preferences: BackupPreferences, selection: { mode: boolean; locale: boolean }) {
   if (selection.mode && preferences.mode !== undefined) {
-    const themeState = useThemeStore.getState();
-    themeState.setMode(preferences.mode);
-    applyTheme(preferences.mode);
+    useThemeStore.getState().setMode(preferences.mode);
   }
 
   if (selection.locale && preferences.locale !== undefined) {
@@ -105,15 +104,13 @@ export const ImportTaskContent = ({
   const [settingsApplied, setSettingsApplied] = useState(false);
 
   const isDirty = importedCount === null && Boolean(
-    input.trim() ||
+    input.trim() !== initialText.trim() ||
     password ||
     needsPassword ||
     candidates !== null ||
     importedStyle !== null ||
     importedPreferences !== null ||
-    importedPaymentLinks !== null ||
-    styleExpanded ||
-    prefsExpanded
+    importedPaymentLinks !== null
   );
 
   useEffect(() => {
@@ -121,7 +118,10 @@ export const ImportTaskContent = ({
   }, [isDirty, onDirtyChange]);
 
   const getBankName = useCallback(
-    (code: string) => banks.find((bank) => bank.code === code)?.name ?? code,
+    (code: string) => {
+      const bank = banks.find((b) => b.code === code);
+      return bank ? stripCompanySuffix(bank.name) : code;
+    },
     [banks],
   );
 

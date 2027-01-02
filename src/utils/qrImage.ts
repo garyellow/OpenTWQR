@@ -2,7 +2,7 @@
  * Optional text labels to render around the QR code in exported PNGs.
  * Rendered in order: customName above QR, then bankLine + accountLine below.
  */
-export interface QRExportLabels {
+interface QRExportLabels {
   /** Custom message / display name above QR (bold). */
   customName?: string;
   /** Bank line below QR, e.g. "(700) 中華郵政". */

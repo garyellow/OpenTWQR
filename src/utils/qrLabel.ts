@@ -17,10 +17,3 @@ const VERTICAL_SRC = `data:image/svg+xml,${encodeURIComponent(VERTICAL_LOGO_SVG_
 
 /** Vertical / square "Open TWQR" logo — Open on top, TWQR below. */
 export const QR_CENTER_IMAGE_VERTICAL = { src: VERTICAL_SRC, width: 64, height: 44, excavate: true } as const;
-
-export interface QRCenterImageSettings {
-  src: string;
-  width: number;
-  height: number;
-  excavate: boolean;
-}

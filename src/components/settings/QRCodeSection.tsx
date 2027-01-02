@@ -7,11 +7,11 @@ import { AnimatedModal } from '../ui/AnimatedModal';
 import { ToggleSwitch } from '../ui/ToggleSwitch';
 import type { QRDotStyle, QREyeStyle } from '../../types';
 import { shouldAutoFocusTextInput } from '../../utils/shouldAutoFocusTextInput';
+import { removeInvisibleChars } from '../../utils/twqr';
 
 /**
- * QR Code display settings — rendered as a single row in PersonalizationSection.
- * Clicking opens a settings modal with four toggles/rows.
- * The custom name row opens a nested name-edit modal.
+ * QR Code display settings — rendered as a single row in AppearanceSection.
+ * Clicking opens a settings modal to customize logo, account visibility, label, and style.
  */
 export const QRCodeSection = () => {
   const t = useLocaleStore((s) => s.t);
@@ -341,7 +341,7 @@ export const QRCodeSection = () => {
                   type="text"
                   name="qrCustomName"
                   value={draftName}
-                  onChange={(e) => setDraftName(e.target.value)}
+                  onChange={(e) => setDraftName(removeInvisibleChars(e.target.value).slice(0, 20))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();

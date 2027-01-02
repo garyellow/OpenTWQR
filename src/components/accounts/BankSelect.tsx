@@ -1,10 +1,12 @@
 import { useState, useMemo, useRef, useEffect, useCallback, type Ref } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X, ChevronDown, Building2 } from 'lucide-react';
 import { useBanksStore } from '../../stores/useBanksStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useAnimatedToggle } from '../../hooks/useAnimatedToggle';
 import { stripCompanySuffix } from '../../utils/twqr';
+import { getBankBrandHint, matchesBankSearch } from '../../data/bankAliases';
 
 interface BankSelectProps {
   value: string;
@@ -26,19 +28,14 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
   const panelRef = useRef<HTMLDivElement>(null);
   const banks = useBanksStore((state) => state.banks);
   const t = useLocaleStore((s) => s.t);
-  const panelToggle = useAnimatedToggle();
+  const panelToggle = useAnimatedToggle({ historyBack: true });
 
   const selectedBank = useMemo(() => banks.find((b) => b.code === value), [banks, value]);
 
-  const filteredBanks = useMemo(() => {
-    const q = search.toLowerCase();
-    return banks.filter(
-      (b) =>
-        stripCompanySuffix(b.name).toLowerCase().includes(q) ||
-        b.name.toLowerCase().includes(q) ||
-        b.code.includes(q),
-    );
-  }, [banks, search]);
+  const filteredBanks = useMemo(
+    () => banks.filter((b) => matchesBankSearch(b, search)),
+    [banks, search],
+  );
 
   const open = useCallback(() => {
     setSearch('');
@@ -55,10 +52,13 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
   useEffect(() => {
     if (!panelToggle.isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        requestClose();
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [panelToggle.isOpen, requestClose]);
 
   useEffect(() => {
@@ -117,8 +117,8 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
         </button>
       </div>
 
-      {/* Full-screen solid panel — solid bg prevents ghost frames from parent modals */}
-      {panelToggle.isOpen && (
+      {/* Full-screen solid panel — portaled to body so parent modal transforms cannot trap fixed positioning */}
+      {panelToggle.isOpen && createPortal(
         <div
           ref={panelRef}
           role="dialog"
@@ -184,22 +184,33 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
                   {t.bankSelect.found(filteredBanks.length)}
                 </p>
               )}
-              {filteredBanks.map((bank) => (
+              {filteredBanks.map((bank) => {
+                const brandHint = getBankBrandHint(bank.code);
+                return (
                 <button
                   key={bank.code}
                   type="button"
                   onClick={() => {
                     requestClose(() => onChange(bank.code));
                   }}
-                  className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl action-transition active:scale-98 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 [content-visibility:auto] [contain-intrinsic-size:auto_52px] ${
+                  className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl action-transition active:scale-98 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
                     value === bank.code
                       ? 'chip-accent shadow-xs'
                       : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800'
                   }`}
                 >
-                  <span className="font-medium truncate text-base">
-                    {stripCompanySuffix(bank.name)}
-                  </span>
+                  <div className="min-w-0 text-left">
+                    <div className="font-medium truncate text-base">
+                      {stripCompanySuffix(bank.name)}
+                    </div>
+                    {brandHint && (
+                      <div className={`text-xs truncate mt-0.5 ${
+                        value === bank.code ? 'opacity-80' : 'text-zinc-400 dark:text-zinc-500'
+                      }`}>
+                        {brandHint}
+                      </div>
+                    )}
+                  </div>
                   <span
                     className={`font-mono text-sm px-2.5 py-1 rounded-lg shrink-0 ml-3 ${
                       value === bank.code
@@ -210,7 +221,8 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
                     {bank.code}
                   </span>
                 </button>
-              ))}
+                );
+              })}
 
               {filteredBanks.length === 0 && (
                 <div className="py-20 text-center text-zinc-400 dark:text-zinc-500 flex flex-col items-center gap-3">
@@ -222,7 +234,8 @@ export const BankSelect = ({ value, onChange, triggerRef, ariaInvalid = false, a
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

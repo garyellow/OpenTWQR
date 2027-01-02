@@ -46,7 +46,7 @@ export function buildBankUrl(template: string, params: UrlSchemeParams): string 
  * Chrome intent:// uses single-letter prefixes:
  *   S → String, B → Boolean, i → integer, l → long, f → float, d → double
  */
-export interface IntentExtra {
+interface IntentExtra {
   type: 'S' | 'B' | 'i' | 'l' | 'f' | 'd';
   value: string;
 }
@@ -247,12 +247,9 @@ export function parseIntentInput(text: string): ParsedIntent | null {
   return parseMultiLineFormat(trimmed);
 }
 
-/** @deprecated Use `parseIntentInput` instead (handles both formats). */
-export const parseShortcutMakerText = parseIntentInput;
-
 /* ─── Intent URL builder ─────────────────────────────────── */
 
-export interface BuildIntentUrlOptions {
+interface BuildIntentUrlOptions {
   /** Include a Play Store fallback URL. Default: `true`. */
   fallback?: boolean;
 }
@@ -395,6 +392,18 @@ export interface ManifestDeepLink {
   packageName?: string;
 }
 
+const DANGEROUS_SCHEME_RE = /^(?:javascript|data|vbscript):/i;
+
+/** Returns true when a custom URL template does not use a dangerous browser scheme. */
+export const isSafeAppUrl = (template: string): boolean => {
+  const trimmed = template.trim();
+  return trimmed.length > 0 && !DANGEROUS_SCHEME_RE.test(trimmed);
+};
+
+/** Returns true if the URL template dynamically injects transfer fields. */
+export const templatePrefillsTransferData = (template: string): boolean =>
+  /\{(account|paddedAccount|bankCode|amount|amountCents|note)\}/.test(template);
+
 /**
  * Parse an AndroidManifest.xml string and extract all launchable deep links.
  *
@@ -413,14 +422,13 @@ export function parseManifestXml(xml: string): ManifestDeepLink[] {
   const manifestMatch = xml.match(/<manifest\b[^>]*>/i);
   const packageName = manifestMatch ? getXmlAttr(manifestMatch[0], 'package') : undefined;
 
-  // Use regex-based approach for robustness (no DOMParser dependency for XML namespaces)
-  // Match each <activity ...>...</activity> block (non-greedy, supports self-closing)
-  const activityRegex = /<activity\b([^>]*)>([\s\S]*?)<\/activity>/gi;
+  // Match non-self-closing <activity ...>...</activity> and <activity-alias ...>...</activity-alias> blocks
+  const activityRegex = /<(activity(?:-alias)?)\b((?:[^"'>]|"[^"]*"|'[^']*')*?)(?<!\/)>([\s\S]*?)<\/\1>/gi;
   let actMatch: RegExpExecArray | null;
 
   while ((actMatch = activityRegex.exec(xml)) !== null) {
-    const actAttrs = actMatch[1];
-    const actBody = actMatch[2];
+    const actAttrs = actMatch[2];
+    const actBody = actMatch[3];
 
     // Extract activity name
     const activityName = getXmlAttr(actAttrs, 'android:name');

@@ -53,11 +53,6 @@ export const ExportTaskContent = ({ onCancel, onComplete, onDirtyChange }: Expor
     result !== null ||
     password ||
     confirmPassword ||
-    error ||
-    copied ||
-    shared ||
-    styleExpanded ||
-    prefsExpanded ||
     !includeAccounts ||
     !includeAccentColor ||
     !includeQR ||

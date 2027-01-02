@@ -5,8 +5,8 @@
  *   - src/components/ui/OpenTWQRLogo.tsx  (inline JSX)
  *   - src/utils/qrLabel.ts               (data-URI string)
  *
- * NOTE: scripts/generate-pwa-assets.mjs embeds the pwa-icon.svg which
- *       uses these same paths. Keep that file in sync when paths change.
+ * NOTE: public/pwa-icon.svg and public/pwa-maskable.svg share these
+ *       brand paths. Keep them in sync when paths change.
  */
 
 /* ── Brand colours ── */
@@ -94,24 +94,6 @@ const twqrPaths =
 
 /** Shared "Open" path fragment. */
 const openPath = `<path d="${OPEN_PATH}" fill="${TEAL}"/>`;
-
-/* ── Horizontal layout groups ── */
-
-const hOpenGroup = '<g>' + openPath + '</g>';
-
-const hTwqrGroup =
-  `<g transform="translate(${TWQR_TRANSLATE_X} 0)">` + twqrPaths + '</g>';
-
-/**
- * Complete "Open TWQR" SVG markup (horizontal) suitable for a data-URI.
- * Rendered at 95×17 CSS pixels — the width/height are display hints
- * only; the viewBox keeps it fully scalable.
- */
-export const LOGO_SVG_STRING =
-  `<svg xmlns="http://www.w3.org/2000/svg" width="95" height="17" viewBox="${LOGO_VIEWBOX}">` +
-  hOpenGroup +
-  hTwqrGroup +
-  '</svg>';
 
 /* ── Vertical layout groups ── */
 

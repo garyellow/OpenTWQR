@@ -27,11 +27,9 @@
 @property --accent            { syntax: '<color>'; inherits: true; initial-value: oklch(55% 0.15 216); }
 @property --accent-hover      { syntax: '<color>'; inherits: true; initial-value: oklch(48% 0.15 216); }
 @property --accent-light      { syntax: '<color>'; inherits: true; initial-value: oklch(95% 0.04 216); }
-@property --accent-subtle     { syntax: '<color>'; inherits: true; initial-value: oklch(90% 0.06 216); }
 @property --accent-dark       { syntax: '<color>'; inherits: true; initial-value: oklch(75% 0.12 216); }
 @property --accent-dark-hover { syntax: '<color>'; inherits: true; initial-value: oklch(80% 0.12 216); }
 @property --accent-dark-light { syntax: '<color>'; inherits: true; initial-value: oklch(25% 0.04 216); }
-@property --accent-dark-subtle{ syntax: '<color>'; inherits: true; initial-value: oklch(30% 0.06 216); }
 
 /* Smooth accent colour transitions — activated by JS when user picks a preset */
 html.accent-animating {
@@ -39,14 +37,10 @@ html.accent-animating {
     --accent            250ms ease,
     --accent-hover      250ms ease,
     --accent-light      250ms ease,
-    --accent-subtle     250ms ease,
     --accent-dark       250ms ease,
     --accent-dark-hover 250ms ease,
-    --accent-dark-light 250ms ease,
-    --accent-dark-subtle 250ms ease;
+    --accent-dark-light 250ms ease;
 }
-
-@variant standalone (@media (display-mode: standalone));
 
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
@@ -233,11 +227,9 @@ html.dark .chip-accent {
   --accent:             oklch(55% 0.15 var(--accent-hue));
   --accent-hover:       oklch(48% 0.15 var(--accent-hue));
   --accent-light:       oklch(95% 0.04 var(--accent-hue));
-  --accent-subtle:      oklch(90% 0.06 var(--accent-hue));
   --accent-dark:        oklch(75% 0.12 var(--accent-hue));
   --accent-dark-hover:  oklch(80% 0.12 var(--accent-hue));
   --accent-dark-light:  oklch(25% 0.04 var(--accent-hue));
-  --accent-dark-subtle: oklch(30% 0.06 var(--accent-hue));
 
   /*
    * Pre-resolved accent aliases — resolved via .dark cascade so we
@@ -248,7 +240,6 @@ html.dark .chip-accent {
   --ca:       var(--accent);
   --ca-hover: var(--accent-hover);
   --ca-light: var(--accent-light);
-  --ca-subtle: var(--accent-subtle);
   --ca-08:    color-mix(in oklch, var(--ca) 8%, transparent);
   --ca-10:    color-mix(in oklch, var(--ca) 10%, transparent);
   --ca-12:    color-mix(in oklch, var(--ca) 12%, transparent);
@@ -261,7 +252,6 @@ html.dark {
   --ca:       var(--accent-dark);
   --ca-hover: var(--accent-dark-hover);
   --ca-light: var(--accent-dark-light);
-  --ca-subtle: var(--accent-dark-subtle);
 }
 
 html:not(.dark) {
@@ -327,12 +317,22 @@ a {
   }
 }
 
+@keyframes vt-fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+@keyframes vt-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root) {
-    animation: 90ms cubic-bezier(0.4, 0, 1, 1) both fade-out;
+    animation: 90ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
   }
 
   ::view-transition-new(root) {
-    animation: 210ms cubic-bezier(0, 0, 0.2, 1) both fade-in;
+    animation: 210ms cubic-bezier(0, 0, 0.2, 1) both vt-fade-in;
   }
 }

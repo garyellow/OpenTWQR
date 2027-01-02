@@ -9,7 +9,6 @@ export const LanguageToggle = () => {
   const locale = useLocaleStore((s) => s.locale);
   const toggle = useLocaleStore((s) => s.toggle);
   const t = useLocaleStore((s) => s.t);
-  const label = locale === 'zh-TW' ? t.language.zh : t.language.en;
 
   return (
     <button
@@ -26,7 +25,6 @@ export const LanguageToggle = () => {
       >
         {locale === 'zh-TW' ? '文' : 'A'}
       </span>
-      <span className="sr-only">{label}</span>
     </button>
   );
 };

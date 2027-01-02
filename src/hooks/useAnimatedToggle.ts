@@ -6,7 +6,7 @@ interface UseAnimatedToggleOptions {
   historyBack?: boolean;
 }
 
-export interface AnimatedToggleClose {
+interface AnimatedToggleClose {
   (): void;
   (onClosed: () => void): void;
 }

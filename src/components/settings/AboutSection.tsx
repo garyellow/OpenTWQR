@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Heart, Info, RefreshCw, Scale, ShieldAlert, Eye, TriangleAlert, X } from 'lucide-react';
+import { Heart, Info, RefreshCw, Scale, ShieldAlert, Eye, TriangleAlert, X, BookOpen, ArrowLeftRight, Coins, Gauge } from 'lucide-react';
 import { AnimatedModal } from '../ui/AnimatedModal';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 
@@ -19,11 +19,12 @@ const GithubIcon = ({ size = 18, className }: { size?: number; className?: strin
 );
 
 /**
- * "About" section for the Settings page.
- * Provides links to the Ko-fi sponsor page and the GitHub repository.
+ * "About" section for the Settings page — help, safety, legal, version/update check,
+ * and open-source/sponsor links ordered by user priority.
  */
 export const AboutSection = () => {
   const t = useLocaleStore((s) => s.t);
+  const [showGuide, setShowGuide] = useState(false);
   const [showSafety, setShowSafety] = useState(false);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [checkState, setCheckState] = useState<'idle' | 'checking' | 'up-to-date' | 'found' | 'error'>('idle');
@@ -97,22 +98,82 @@ export const AboutSection = () => {
         {t.about.sectionTitle}
       </h2>
       <div className="app-surface overflow-hidden shadow-xs divide-y divide-zinc-100 dark:divide-zinc-800/50">
-        <a
-          href="https://ko-fi.com/garyellow"
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={() => setShowGuide(true)}
           className="w-full flex items-center gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
         >
-          <div className="w-9 h-9 rounded-xl bg-pink-50 dark:bg-pink-500/10 flex items-center justify-center">
-            <Heart size={18} className="text-pink-600 dark:text-pink-400" aria-hidden="true" />
+          <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-500/10 flex items-center justify-center">
+            <BookOpen size={18} className="text-teal-600 dark:text-teal-400" aria-hidden="true" />
           </div>
           <div className="text-left flex-1">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.sponsorTitle}</p>
+            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.guideTitle}</p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {t.about.sponsorDesc}
+              {t.about.guideDesc}
             </p>
           </div>
-        </a>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowSafety(true)}
+          className="w-full flex items-center gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+        >
+          <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center">
+            <ShieldAlert size={18} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          </div>
+          <div className="text-left flex-1">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.safety.infoTitle}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              {t.safety.infoDesc}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowDisclaimer(true)}
+          className="w-full flex items-center gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+        >
+          <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center">
+            <Scale size={18} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          </div>
+          <div className="text-left flex-1">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.disclaimerTitle}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              {t.about.disclaimerHint}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleCheckUpdate}
+          disabled={checkState === 'checking'}
+          className="w-full flex items-center gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
+        >
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center">
+            <RefreshCw size={18} className={`text-emerald-600 dark:text-emerald-400 ${checkState === 'checking' ? 'animate-spin' : checkState === 'found' ? 'animate-pulse' : ''}`} aria-hidden="true" />
+          </div>
+          <div className="text-left flex-1">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.checkUpdateTitle}</p>
+            <p className={`text-xs mt-0.5 ${checkState === 'found' ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-zinc-500 dark:text-zinc-400'}`}>
+              {checkLabel}
+            </p>
+          </div>
+        </button>
+
+        <div className="w-full flex items-center gap-3 p-4">
+          <div className="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/10 flex items-center justify-center">
+            <Info size={18} className="text-violet-600 dark:text-violet-400" aria-hidden="true" />
+          </div>
+          <div className="text-left flex-1">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.versionTitle}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 font-mono">
+              {t.about.versionDesc(__BUILD_HASH__)}
+            </p>
+          </div>
+        </div>
 
         <a
           href="https://github.com/garyellow/OpenTWQR"
@@ -131,71 +192,99 @@ export const AboutSection = () => {
           </div>
         </a>
 
-        {/* Privacy & Security */}
-        <button
-          type="button"
-          onClick={() => setShowSafety(true)}
+        <a
+          href="https://ko-fi.com/garyellow"
+          target="_blank"
+          rel="noopener noreferrer"
           className="w-full flex items-center gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
         >
-          <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center">
-            <ShieldAlert size={18} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          <div className="w-9 h-9 rounded-xl bg-pink-50 dark:bg-pink-500/10 flex items-center justify-center">
+            <Heart size={18} className="text-pink-600 dark:text-pink-400" aria-hidden="true" />
           </div>
           <div className="text-left flex-1">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.safety.infoTitle}</p>
+            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.sponsorTitle}</p>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {t.safety.infoDesc}
+              {t.about.sponsorDesc}
             </p>
           </div>
-        </button>
-
-        {/* Disclaimer */}
-        <button
-          type="button"
-          onClick={() => setShowDisclaimer(true)}
-          className="w-full flex items-center gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-        >
-          <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center">
-            <Scale size={18} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
-          </div>
-          <div className="text-left flex-1">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.disclaimerTitle}</p>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {t.about.disclaimerHint}
-            </p>
-          </div>
-        </button>
-
-        {/* Version info */}
-        <div className="w-full flex items-center gap-3 p-4">
-          <div className="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/10 flex items-center justify-center">
-            <Info size={18} className="text-violet-600 dark:text-violet-400" aria-hidden="true" />
-          </div>
-          <div className="text-left flex-1">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.versionTitle}</p>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 font-mono">
-              {t.about.versionDesc(__BUILD_HASH__)}
-            </p>
-          </div>
-        </div>
-
-        {/* Check for updates */}
-        <button
-          type="button"
-          onClick={handleCheckUpdate}
-          disabled={checkState === 'checking'}
-          className="w-full flex items-center gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100"
-        >
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center">
-            <RefreshCw size={18} className={`text-emerald-600 dark:text-emerald-400 ${checkState === 'checking' ? 'animate-spin' : checkState === 'found' ? 'animate-pulse' : ''}`} aria-hidden="true" />
-          </div>
-          <div className="text-left flex-1">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.checkUpdateTitle}</p>
-            <p className={`text-xs mt-0.5 ${checkState === 'found' ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-zinc-500 dark:text-zinc-400'}`}>
-              {checkLabel}
-            </p>
-          </div>
-        </button>
+        </a>
       </div>
+
+      {/* TWQR Guide modal */}
+      {showGuide && (
+        <AnimatedModal
+          onClose={() => setShowGuide(false)}
+          overlayClass="z-50"
+          cardClass="max-w-sm"
+          ariaLabelledby="twqr-guide-modal-title"
+        >
+          {(requestClose) => (
+            <>
+              <div className="flex items-center justify-between p-5 pb-0">
+                <h2 id="twqr-guide-modal-title" className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+                  {t.about.guideModalTitle}
+                </h2>
+                <button
+                  type="button"
+                  onClick={requestClose}
+                  aria-label={t.common.close}
+                  className="p-2.5 -mr-2 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  <X size={20} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="p-5 pt-4 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-500/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <ArrowLeftRight size={18} className="text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.guideTransferTitle}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                      {t.about.guideTransferDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <Coins size={18} className="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.guideFeeTitle}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                      {t.about.guideFeeDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <Gauge size={18} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.guideLimitTitle}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                      {t.about.guideLimitDesc}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="px-5 pb-5">
+                <button
+                  type="button"
+                  onClick={requestClose}
+                  className="w-full py-3.5 rounded-xl font-semibold btn-accent active:scale-98 action-transition shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+                >
+                  {t.common.understand}
+                </button>
+              </div>
+            </>
+          )}
+        </AnimatedModal>
+      )}
 
       {/* Privacy & Security modal */}
       {showSafety && (
