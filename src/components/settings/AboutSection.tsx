@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { Heart, Info, RefreshCw, Scale, ShieldAlert, Eye, TriangleAlert, X, BookOpen, ArrowLeftRight, Coins, Gauge } from 'lucide-react';
+import { Heart, Info, RefreshCw, Scale, ShieldAlert, Eye, TriangleAlert, X, BookOpen, ArrowLeftRight, Coins, Gauge, Lock } from 'lucide-react';
 import { AnimatedModal } from '../ui/AnimatedModal';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 
@@ -215,7 +215,7 @@ export const AboutSection = () => {
         <AnimatedModal
           onClose={() => setShowGuide(false)}
           overlayClass="z-50"
-          cardClass="max-w-sm"
+          cardClass="max-w-sm max-h-app-90 overflow-y-auto"
           ariaLabelledby="twqr-guide-modal-title"
         >
           {(requestClose) => (
@@ -267,6 +267,18 @@ export const AboutSection = () => {
                     <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.guideLimitTitle}</p>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
                       {t.about.guideLimitDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <Lock size={18} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-zinc-900 dark:text-zinc-100 text-sm">{t.about.guideEncryptedTitle}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                      {t.about.guideEncryptedDesc}
                     </p>
                   </div>
                 </div>

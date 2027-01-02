@@ -5,7 +5,7 @@ import { useBanksStore } from '../../stores/useBanksStore';
 import { useLocaleStore } from '../../stores/useLocaleStore';
 import type { BankAccount } from '../../types';
 import { formatAccountInputPreview, isValidAccount, isShortAccount, normalizeAccountNumber } from '../../utils/twqr';
-import { parseTWQR } from '../../utils/parseTwqr';
+import { parseTWQR, isTWQR } from '../../utils/parseTwqr';
 import { decodeQrFromImageBlob } from '../../utils/qrDecode';
 import { resolveIconSrc } from '../../utils/favicon';
 import { haptic } from '../../utils/haptics';
@@ -85,7 +85,7 @@ export const AccountForm = ({ initialData, editingId, onSubmit, onCancel, onDirt
       }
       const parsed = parseTWQR(decoded);
       if (!parsed) {
-        setError(t.form.importFromQrNotTwqr);
+        setError(isTWQR(decoded) ? t.form.importFromQrEncrypted : t.form.importFromQrNotTwqr);
         return;
       }
       haptic();

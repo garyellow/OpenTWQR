@@ -55,34 +55,6 @@ export const QRFullscreen = ({ value, amount, bankName, note, onExit, qrCenterIm
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  // Screen Wake Lock — keep display on while showing QR
-  useEffect(() => {
-    let wakeLock: WakeLockSentinel | null = null;
-
-    const request = async () => {
-      try {
-        if ('wakeLock' in navigator) {
-          wakeLock = await navigator.wakeLock.request('screen');
-        }
-      } catch {
-        /* not supported or permission denied — silent fail */
-      }
-    };
-
-    request();
-
-    // Re-request when tab regains focus (wake lock is released on visibility change)
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') request();
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      wakeLock?.release();
-    };
-  }, []);
-
   // Escape key exits fullscreen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

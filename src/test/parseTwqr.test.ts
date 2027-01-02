@@ -94,13 +94,24 @@ describe('parseTWQR', () => {
     expect(result?.note).toBeUndefined();
   });
 
-  it('parses optional D97 expiry timestamp in Taiwan time (UTC+8)', () => {
-    const qr = 'TWQRP://xn--gmqw5ax42ad01c/158/02/V1?D5=812&D6=0000001234567890&D97=20250101120000';
-    const result = parseTWQR(qr);
-    expect(result?.expiresAt).toBe(Date.parse('2025-01-01T12:00:00+08:00'));
+  it('parses optional D97 and D12 expiry timestamps in Taiwan time (UTC+8)', () => {
+    const qrD97 = 'TWQRP://xn--gmqw5ax42ad01c/158/02/V1?D5=812&D6=0000001234567890&D97=20250101120000';
+    expect(parseTWQR(qrD97)?.expiresAt).toBe(Date.parse('2025-01-01T12:00:00+08:00'));
+
+    const qrD12 = 'TWQRP://xn--gmqw5ax42ad01c/158/02/V1?D5=812&D6=0000001234567890&D12=20260506183000';
+    expect(parseTWQR(qrD12)?.expiresAt).toBe(Date.parse('2026-05-06T18:30:00+08:00'));
+
+    const both = 'TWQRP://xn--gmqw5ax42ad01c/158/02/V1?D5=812&D6=0000001234567890&D97=20250101120000&D12=20260506183000';
+    expect(parseTWQR(both)?.expiresAt).toBe(Date.parse('2025-01-01T12:00:00+08:00'));
 
     const invalidExpiry = 'TWQRP://xn--gmqw5ax42ad01c/158/02/V1?D5=812&D6=0000001234567890&D97=bad';
     expect(parseTWQR(invalidExpiry)?.expiresAt).toBeUndefined();
+  });
+
+  it('returns null for encrypted or non-personal TWQR while isTWQR stays true', () => {
+    const encryptedTwqr = 'TWQRP://merchant/158/01/V1?D11=00,0123456789ABCDEF&D12=20260506183000';
+    expect(isTWQR(encryptedTwqr)).toBe(true);
+    expect(parseTWQR(encryptedTwqr)).toBeNull();
   });
 });
 

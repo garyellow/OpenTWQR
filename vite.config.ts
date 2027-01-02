@@ -95,6 +95,11 @@ export default defineConfig({
         ],
         shortcuts: [
           {
+            name: '掃描 QR Code',
+            short_name: '掃描',
+            url: '/scan',
+          },
+          {
             name: '帳戶管理',
             short_name: '帳戶',
             url: '/accounts',
@@ -105,6 +110,21 @@ export default defineConfig({
             url: '/settings',
           },
         ],
+        // PWA File Handling API: allow installed Chromium/Desktop PWAs to open
+        // QR image files directly via OS "Open with".
+        ...({
+          file_handlers: [
+            {
+              action: '/share',
+              accept: {
+                'image/png': ['.png'],
+                'image/jpeg': ['.jpg', '.jpeg'],
+                'image/webp': ['.webp'],
+              },
+              launch_type: 'single-client',
+            },
+          ],
+        } as Record<string, unknown>),
         // Web Share Target Level 2: allow users to share QR images, OTWQR backups,
         // and TWQR links TO this app via the system share sheet (Chromium PWA).
         ...({

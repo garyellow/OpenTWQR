@@ -4,7 +4,7 @@ import { QRScanner } from '../components/scan/QRScanner';
 import { QRDisplay } from '../components/receive/QRDisplay';
 import { ScanRedirectView } from '../components/scan/ScanRedirectView';
 import type { PaymentAppEntry } from '../components/scan/ScanRedirectView';
-import { parseTWQR } from '../utils/parseTwqr';
+import { parseTWQR, isTWQR } from '../utils/parseTwqr';
 import { generateTWQR, normalizeAccountNumber, stripCompanySuffix } from '../utils/twqr';
 import { isOwnShareUrl } from '../utils/share';
 import { useAppStore } from '../stores/useAppStore';
@@ -14,7 +14,7 @@ import { useUrlSchemeStore } from '../stores/useUrlSchemeStore';
 import { haptic } from '../utils/haptics';
 import { resolveIconSrc } from '../utils/favicon';
 import { buildBankUrl, templatePrefillsTransferData } from '../utils/urlScheme';
-import { Copy, Check, ScanLine, ExternalLink, Store, Download, ShieldAlert } from 'lucide-react';
+import { Copy, Check, ScanLine, ExternalLink, Store, Download, ShieldAlert, Lock } from 'lucide-react';
 import { useHistoryDismissState } from '../hooks/useHistoryDismissState';
 
 /**
@@ -73,6 +73,11 @@ export const ScanPage = () => {
 
   const trimmedResult = effectiveScanResult?.trim() ?? '';
 
+  const isUnsupportedTwqr = useMemo(
+    () => Boolean(!parsed && trimmedResult && isTWQR(trimmedResult)),
+    [trimmedResult, parsed],
+  );
+
   const isMerchantQr = useMemo(
     () => Boolean(!parsed && trimmedResult && /^000201/.test(trimmedResult)),
     [trimmedResult, parsed],
@@ -84,13 +89,13 @@ export const ScanPage = () => {
   );
 
   const externalUrlHost = useMemo(() => {
-    if (parsed || isMerchantQr || isBackupQr || !/^https?:\/\//i.test(trimmedResult)) return null;
+    if (parsed || isUnsupportedTwqr || isMerchantQr || isBackupQr || !/^https?:\/\//i.test(trimmedResult)) return null;
     try {
       return new URL(trimmedResult).hostname;
     } catch {
       return null;
     }
-  }, [isBackupQr, isMerchantQr, parsed, trimmedResult]);
+  }, [isBackupQr, isMerchantQr, isUnsupportedTwqr, parsed, trimmedResult]);
 
   const isAlreadySavedAccount = useMemo(() => {
     if (!parsed) return false;
@@ -244,11 +249,13 @@ export const ScanPage = () => {
 
   const pageHeaderTitle = parsed
     ? t.scan.transferTitle
-    : isMerchantQr
-      ? t.scan.merchantTitle
-      : isBackupQr
-        ? t.scan.backupTitle
-        : t.scan.rawResult;
+    : isUnsupportedTwqr
+      ? t.scan.unsupportedTwqrTitle
+      : isMerchantQr
+        ? t.scan.merchantTitle
+        : isBackupQr
+          ? t.scan.backupTitle
+          : t.scan.rawResult;
 
   /* ---------- Layout ---------- */
   return (
@@ -287,7 +294,21 @@ export const ScanPage = () => {
           {!parsed && (
             <div className="flex-1 flex flex-col items-center justify-center gap-5 py-5 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))]">
               <div className="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-lg p-6">
-                {isMerchantQr ? (
+                {isUnsupportedTwqr ? (
+                  <div className="flex items-start gap-3 pb-4 mb-4 border-b border-zinc-100 dark:border-zinc-800">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0">
+                      <Lock size={20} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {t.scan.unsupportedTwqrTitle}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        {t.scan.unsupportedTwqrHint}
+                      </p>
+                    </div>
+                  </div>
+                ) : isMerchantQr ? (
                   <div className="flex items-start gap-3 pb-4 mb-4 border-b border-zinc-100 dark:border-zinc-800">
                     <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center shrink-0">
                       <Store size={20} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />

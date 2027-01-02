@@ -248,6 +248,39 @@ export const QRDisplay = ({
     };
   }, []);
 
+  // Screen Wake Lock — keep display awake while showing payment QR (normal & fullscreen)
+  useEffect(() => {
+    let active = true;
+    let wakeLock: WakeLockSentinel | null = null;
+
+    const request = async () => {
+      if (!active || !('wakeLock' in navigator)) return;
+      try {
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (!active) {
+          sentinel.release().catch(() => {});
+          return;
+        }
+        wakeLock = sentinel;
+      } catch {
+        /* unsupported, low battery, or permission denied — silent no-op */
+      }
+    };
+
+    request();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') request();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      wakeLock?.release().catch(() => {});
+    };
+  }, []);
+
   // Escape handler — closes the topmost active layer
   const shareMenuIsOpen = shareMenu.isOpen;
   const shareMenuClose = shareMenu.close;

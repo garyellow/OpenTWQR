@@ -11,7 +11,7 @@ export interface ParsedTWQR {
   /** Amount in TWD (integer). 0 means no amount specified. */
   amount: number;
   note?: string;
-  /** Optional embedded QR expiry timestamp (UTC ms) parsed from D97 (YYYYMMDDHHMMSS in UTC+8). */
+  /** Optional embedded QR expiry timestamp (UTC ms) parsed from D97 or D12 (YYYYMMDDHHMMSS in UTC+8). */
   expiresAt?: number;
 }
 
@@ -19,12 +19,12 @@ const TWQRP_PREFIX_RE = /^TWQRP:\/\//i;
 const BANK_CODE_RE = /^\d{3}$/;
 const PADDED_ACCOUNT_RE = /^\d{16}$/;
 const NON_NEGATIVE_INTEGER_RE = /^\d+$/;
-const D97_TIMESTAMP_RE = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/;
+const EXPIRY_TIMESTAMP_RE = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/;
 
-/** Parse TWQR D97 expiry timestamp (`YYYYMMDDHHMMSS`, Taiwan UTC+8) into epoch ms. */
-function parseD97Expiry(raw: string | null): number | undefined {
+/** Parse TWQR D97/D12 expiry timestamp (`YYYYMMDDHHMMSS`, Taiwan UTC+8) into epoch ms. */
+function parseExpiryTimestamp(raw: string | null): number | undefined {
   if (!raw) return undefined;
-  const match = D97_TIMESTAMP_RE.exec(raw.trim());
+  const match = EXPIRY_TIMESTAMP_RE.exec(raw.trim());
   if (!match) return undefined;
   const [, y, m, d, hh, mm, ss] = match;
   const iso = `${y}-${m}-${d}T${hh}:${mm}:${ss}+08:00`;
@@ -75,7 +75,7 @@ export function parseTWQR(qrString: string): ParsedTWQR | null {
     const amount = Number.isSafeInteger(rawAmount) ? Math.round(rawAmount / 100) : 0;
 
     const note = params.get('D9') || undefined;
-    const expiresAt = parseD97Expiry(params.get('D97'));
+    const expiresAt = parseExpiryTimestamp(params.get('D97') ?? params.get('D12'));
 
     return { bankCode, accountNumber, amount, note, ...(expiresAt !== undefined ? { expiresAt } : {}) };
   } catch {

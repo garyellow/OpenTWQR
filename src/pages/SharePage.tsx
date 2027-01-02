@@ -50,13 +50,16 @@ function classifySharedCandidates(candidates: string[], allowRawFallback: boolea
 }
 
 /**
- * Web Share Target landing page — `/share?text=...` or `/share?imageKey=...`
- * (posted via Service Worker from Web Share Target Level 2).
+ * Web Share Target & File Handling landing page — `/share`.
+ * Handles:
+ *  - Web Share Target Level 2 (`?imageKey=...` via Service Worker, or `?text=...&url=...`)
+ *  - PWA File Handling API (`window.launchQueue` when opening a QR image with OpenTWQR)
  *
- * Routes shared content to the appropriate handler based on content type:
- *  - Shared QR image          → decode QR offline, then classify below
+ * Routes content by type:
+ *  - QR image                 → decode offline, then classify below
  *  - OTWQR backup string      → Import task page
- *  - TWQR QR code string      → disambiguation (save account vs. pay)
+ *  - Standard personal TWQR   → disambiguation (save account vs. transfer)
+ *  - Encrypted / other TWQR   → ScanPage honest explanation view
  *  - OpenTWQR share URL       → redirect to /s/:data#fragment (SharedPage)
  *  - Other decoded QR payload → ScanPage smart handler (merchant QR / link)
  *  - Otherwise                → redirect home
@@ -68,48 +71,99 @@ export const SharePage = () => {
   const banks = useBanksStore((s) => s.banks);
 
   const imageKey = params.get('imageKey');
-  const [imageState, setImageState] = useState<'idle' | 'loading' | 'decoded' | 'no-qr'>(() =>
-    imageKey ? 'loading' : 'idle',
-  );
+  const hasTextParams = Boolean(params.get('text') || params.get('url') || params.get('title'));
+  const hasLaunchQueue = typeof window !== 'undefined' && Boolean(window.launchQueue);
+
+  const [imageState, setImageState] = useState<'idle' | 'loading' | 'decoded' | 'no-qr' | 'no-launch'>(() => {
+    if (imageKey) return 'loading';
+    if (!hasTextParams && hasLaunchQueue) return 'loading';
+    return 'idle';
+  });
   const [decodedFromImage, setDecodedFromImage] = useState('');
 
   useEffect(() => {
-    if (!imageKey) return;
     let cancelled = false;
 
-    (async () => {
-      try {
-        const cache = await caches.open(SHARE_CACHE_NAME);
-        const match = await cache.match(imageKey);
-        await cache.delete(imageKey);
+    if (imageKey) {
+      (async () => {
+        try {
+          const cache = await caches.open(SHARE_CACHE_NAME);
+          const match = await cache.match(imageKey);
+          await cache.delete(imageKey);
 
-        if (!match) {
+          if (!match) {
+            if (!cancelled) setImageState('no-qr');
+            return;
+          }
+
+          const blob = await match.blob();
+          const decoded = await decodeQrFromImageBlob(blob);
+          if (cancelled) return;
+
+          if (decoded) {
+            setDecodedFromImage(decoded);
+            setImageState('decoded');
+          } else {
+            setImageState('no-qr');
+          }
+        } catch {
           if (!cancelled) setImageState('no-qr');
+        }
+      })();
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // Handle files launched via PWA File Handling API (`window.launchQueue`)
+    if (!hasTextParams && window.launchQueue) {
+      let receivedLaunch = false;
+      const fallbackTimer = window.setTimeout(() => {
+        if (!cancelled && !receivedLaunch) {
+          setImageState('no-launch');
+        }
+      }, 300);
+
+      window.launchQueue.setConsumer(async (launchParams) => {
+        receivedLaunch = true;
+        window.clearTimeout(fallbackTimer);
+
+        const handle = launchParams.files?.[0];
+        if (!handle) {
+          if (!cancelled) setImageState('no-launch');
           return;
         }
 
-        const blob = await match.blob();
-        const decoded = await decodeQrFromImageBlob(blob);
-        if (cancelled) return;
+        try {
+          const file = await handle.getFile();
+          const decoded = await decodeQrFromImageBlob(file);
+          if (cancelled) return;
 
-        if (decoded) {
-          setDecodedFromImage(decoded);
-          setImageState('decoded');
-        } else {
-          setImageState('no-qr');
+          if (decoded) {
+            setDecodedFromImage(decoded);
+            setImageState('decoded');
+          } else {
+            setImageState('no-qr');
+          }
+        } catch {
+          if (!cancelled) setImageState('no-qr');
         }
-      } catch {
-        if (!cancelled) setImageState('no-qr');
-      }
-    })();
+      });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [imageKey]);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(fallbackTimer);
+      };
+    }
+  }, [imageKey, hasTextParams]);
 
-  /* Decoding shared image */
-  if (imageKey && imageState === 'loading') {
+  const isImageFlow = Boolean(imageKey) || (!hasTextParams && imageState !== 'idle');
+
+  if (imageState === 'no-launch') return <Navigate to="/" replace />;
+
+  /* Decoding shared or launched image */
+  if (isImageFlow && imageState === 'loading') {
     return (
       <div
         className="min-h-app-screen flex flex-col items-center justify-center p-8 gap-4 bg-zinc-50 dark:bg-zinc-950"
@@ -121,8 +175,8 @@ export const SharePage = () => {
     );
   }
 
-  /* Shared image had no readable QR Code */
-  if (imageKey && imageState === 'no-qr') {
+  /* Shared or launched image had no readable QR Code */
+  if (isImageFlow && imageState === 'no-qr') {
     return (
       <div className="min-h-app-screen flex flex-col items-center justify-center p-8 gap-6 bg-zinc-50 dark:bg-zinc-950 text-center">
         <div className="w-20 h-20 rounded-2xl flex items-center justify-center bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800 shadow-xs">
@@ -147,11 +201,11 @@ export const SharePage = () => {
     );
   }
 
-  const candidates = imageKey
+  const candidates = isImageFlow
     ? [decodedFromImage]
     : ([params.get('text'), params.get('url'), params.get('title')].filter(Boolean) as string[]);
 
-  const content = classifySharedCandidates(candidates, Boolean(imageKey));
+  const content = classifySharedCandidates(candidates, isImageFlow);
 
   if (content.type === 'unknown') return <Navigate to="/" replace />;
 
@@ -169,7 +223,10 @@ export const SharePage = () => {
   }
 
   const parsed = parseTWQR(content.text);
-  if (!parsed) return <Navigate to="/" replace />;
+  // Encrypted or non-personal TWQR: route to ScanPage for honest explanation instead of silent redirect
+  if (!parsed) {
+    return <Navigate to="/scan" replace state={{ preloadedResult: content.text }} />;
+  }
 
   const bank = banks.find((b) => b.code === parsed.bankCode);
   const bankIconUrl = bank?.url ? resolveIconSrc(bank.url) : undefined;

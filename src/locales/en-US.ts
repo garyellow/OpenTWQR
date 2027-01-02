@@ -181,6 +181,7 @@ const enUS: Translations = {
     saveShort: 'Save Anyway',
     importFromQr: 'Auto-fill from Bank QR Image',
     importFromQrNotTwqr: 'Not a personal TWQR bank transfer code. Please choose a receiving QR image from your banking app.',
+    importFromQrEncrypted: 'This bank QR Code uses an encrypted or proprietary format without public account details and cannot be auto-filled. Please enter it manually.',
     importFromQrFilled: 'Institution & account auto-filled from QR image — verify before saving',
   },
 
@@ -398,6 +399,8 @@ const enUS: Translations = {
     guideFeeDesc: 'Same-bank transfers are free. Standard interbank fees in Taiwan: NT$500 or less is free once per day per account (NT$10 after), NT$501–1,000 is NT$10, and NT$1,001+ is NT$15. Some banking or e-payment apps also offer periodic fee waivers.',
     guideLimitTitle: 'Transfer Limits',
     guideLimitDesc: 'Non-designated transfers are typically capped at NT$30,000–50,000 per transaction (NT$100,000/day, NT$200,000/month), depending on your institution.',
+    guideEncryptedTitle: 'Some Bank QR Codes Cannot Be Parsed',
+    guideEncryptedDesc: 'OpenTWQR can only parse standard personal transfer TWQR codes containing plain account details. Encrypted or proprietary bank QR codes must be scanned in the issuing bank\'s app.',
     versionTitle: 'Version Info',
     versionDesc: (hash: string) => `Build: ${hash}`,
     checkUpdateTitle: 'Check for Updates',
@@ -420,6 +423,8 @@ const enUS: Translations = {
   /* ─── ScanPage ─────────────────────────────────────────── */
   scan: {
     transferTitle: 'Transfer Details',
+    unsupportedTwqrTitle: 'Unsupported TWQR Code',
+    unsupportedTwqrHint: 'This is an encrypted, shopping, or bill-payment TWQR code without public bank account details, so OpenTWQR cannot parse it. Please scan it with the issuing bank or payment app.',
     merchantTitle: 'Merchant Payment QR',
     merchantHint: 'This appears to be a merchant checkout QR (EMVCo). OpenTWQR only handles personal bank transfer codes (TWQRP) — please scan it with your banking or e-payment app.',
     backupTitle: 'OpenTWQR Backup',

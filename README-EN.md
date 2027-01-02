@@ -80,13 +80,13 @@ Completely free, open source, no sign-up required — account data is stored onl
 
 ## Features
 
-- **Instant QR Generation** — Pick an account (with colloquial alias and code search) or enter details directly to generate a TWQR personal transfer QR Code in seconds
-- **Multi-Account Management** — Save multiple accounts with nicknames and use the same account selector on the Receive page and inside the payment QR modal; tap to open the account sheet, or switch quickly with QR-side arrows, swipe, or keyboard
-- **Scan & Transfer** — Scan TWQR codes via camera or photo library (including iOS Safari / Firefox fallback decoding) to view bank details, smart same-bank / fee hints, and copy the account or launch your transfer app in one tap
+- **Instant QR Generation** — Pick an account (with colloquial alias and code search) or enter details directly to generate a TWQR personal transfer QR Code; keeps the screen awake automatically while displaying the QR
+- **Multi-Account Management** — Save multiple accounts with nicknames, or auto-fill bank code and account number from a bank QR screenshot when adding an account; switch accounts quickly from both the Receive page and the QR modal
+- **Scan & Share Integration** — Decode personal transfer TWQR codes via camera, photo library, or OS Share Sheet / "Open with" (Android & desktop PWA image sharing), with smart recognition for merchant QRs, encrypted bank QRs, backups, and external URLs
 - **Transfer App Integration (Optional Advanced)** — Optionally configure custom URLs, Android Intents, or Manifest deep links to open your preferred transfer apps in one tap after scanning (with automatic account copy)
-- **Flexible Secure Sharing** — Copy plain-text transfer details (ideal for messaging groups), share/download QR images, or share AES-256-GCM end-to-end encrypted links with optional password and expiry
+- **Flexible Secure Sharing** — Copy plain-text transfer details (ideal for messaging groups), share/download QR images (including direct image download on shared links), or share AES-256-GCM end-to-end encrypted links with optional password and expiry
 - **Backup & Transfer** — Export encrypted backup strings to restore accounts and settings on any device, anytime
-- **Offline Ready** — Install as a PWA and generate QR Codes without an internet connection
+- **Offline Ready** — Install as a PWA with home-screen shortcuts and generate QR Codes without an internet connection
 - **Full Personalization** — Dark mode, App Lock (Face ID / fingerprint), custom accent color, and a bilingual interface (English / Chinese)
 
 ## Privacy & Security
@@ -120,6 +120,13 @@ The TWQR standard covers multiple use cases: merchant payments, personal transfe
 <br />
 
 No. The payer only needs any banking or e-payment app with an account balance that supports TWQR and bank transfers to scan the QR Code and transfer money.
+</details>
+
+<details>
+<summary><strong>Why can't OpenTWQR parse some banking apps' receiving QR Codes?</strong></summary>
+<br />
+
+OpenTWQR can only parse standard personal transfer TWQR codes that include plain bank code and account fields (`D5`, `D6`). Some banking apps emit encrypted or proprietary QR formats without public account details — third-party tools cannot decode those, so they must be scanned with the issuing bank's app.
 </details>
 
 <details>

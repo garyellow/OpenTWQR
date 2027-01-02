@@ -179,6 +179,7 @@ const zhTW = {
     saveShort: '確認儲存',
     importFromQr: '從銀行 QR 圖片自動填入',
     importFromQrNotTwqr: '這不是個人銀行轉帳用的 TWQR 條碼，請選擇銀行 App 產生的收款 QR Code 圖片',
+    importFromQrEncrypted: '此銀行 QR Code 採加密或專屬格式，未含公開帳號資訊，無法自動帶入，請手動輸入。',
     importFromQrFilled: '已從 QR 圖片自動填入機構與帳號，請核對無誤後儲存',
   },
 
@@ -396,6 +397,8 @@ const zhTW = {
     guideFeeDesc: '同行轉帳免手續費。一般跨行轉帳為 NT$500 以下每帳戶每日 1 次免費（超過 NT$10）、NT$501–1,000 收 NT$10、NT$1,001 以上收 NT$15；部分銀行或電子支付 App 亦不定期提供免手續費優惠。',
     guideLimitTitle: '單筆轉帳限額',
     guideLimitDesc: '一般非約定轉帳單筆上限多為 NT$30,000–50,000（單日 NT$100,000／單月 NT$200,000），實際額度依各金融機構規定為準。',
+    guideEncryptedTitle: '部分銀行條碼無法解析',
+    guideEncryptedDesc: 'OpenTWQR 僅能解析含公開帳號的標準個人轉帳 TWQR。若銀行 App 產生的收款碼採加密或專屬格式，因未含公開帳號，須改用原銀行 App 掃描。',
     versionTitle: '版本資訊',
     versionDesc: (hash: string) => `建置版本：${hash}`,
     checkUpdateTitle: '檢查更新',
@@ -418,6 +421,8 @@ const zhTW = {
   /* ─── ScanPage ─────────────────────────────────────────── */
   scan: {
     transferTitle: '轉帳資訊',
+    unsupportedTwqrTitle: '無法解析的 TWQR',
+    unsupportedTwqrHint: '此為加密、購物或繳費用的 TWQR 條碼，未含公開銀行帳號資訊，OpenTWQR 無法解析。請改用原銀行或支付 App 掃描。',
     merchantTitle: '商店付款碼',
     merchantHint: '偵測到商店購物用的 TWQR／EMVCo 付款碼。OpenTWQR 僅支援個人銀行轉帳碼（TWQRP），請改用銀行或電子支付 App 掃描付款。',
     backupTitle: 'OpenTWQR 備份資料',
