@@ -92,7 +92,7 @@ const zhTW = {
   share: {
     menuLabel: '分享方式',
     copyText: '複製轉帳資訊',
-    copyTextDesc: '複製銀行代碼、帳號與金額（純文字）',
+    copyTextDesc: '複製機構代碼、帳號與金額（純文字）',
     textAccountLabel: '帳號：',
     textAmountLabel: '金額：',
     textNoteLabel: '備註：',
@@ -177,9 +177,9 @@ const zhTW = {
     duplicateWarn: '此機構帳號已有相同紀錄，確定要再新增嗎？',
     addAnyway: '仍要新增',
     saveShort: '確認儲存',
-    importFromQr: '從銀行 QR 圖片自動填入',
-    importFromQrNotTwqr: '這不是個人銀行轉帳用的 TWQR 條碼，請選擇銀行 App 產生的收款 QR Code 圖片',
-    importFromQrEncrypted: '此銀行 QR Code 採加密或專屬格式，未含公開帳號資訊，無法自動帶入，請手動輸入。',
+    importFromQr: '從收款 QR 圖片自動填入',
+    importFromQrNotTwqr: '這不是標準的個人轉帳 TWQR，請選擇銀行或支付 App 產生的收款 QR Code 圖片。',
+    importFromQrEncrypted: '此 QR Code 採加密或專屬格式，未含公開帳號資訊，無法自動帶入，請手動輸入。',
     importFromQrFilled: '已從 QR 圖片自動填入機構與帳號，請核對無誤後儲存',
   },
 

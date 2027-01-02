@@ -81,7 +81,7 @@ Completely free, open source, no sign-up required — account data is stored onl
 ## Features
 
 - **Instant QR Generation** — Pick an account (with colloquial alias and code search) or enter details directly to generate a TWQR personal transfer QR Code; keeps the screen awake automatically while displaying the QR
-- **Multi-Account Management** — Save multiple accounts with nicknames, or auto-fill bank code and account number from a bank QR screenshot when adding an account; switch accounts quickly from both the Receive page and the QR modal
+- **Multi-Account Management** — Save multiple accounts with nicknames, or auto-fill bank code and account number from a receiving QR image when adding an account; switch accounts quickly from both the Receive page and the QR modal
 - **Scan & Share Integration** — Decode personal transfer TWQR codes via camera, photo library, or OS Share Sheet / "Open with" (Android & desktop PWA image sharing), with smart recognition for merchant QRs, encrypted bank QRs, backups, and external URLs
 - **Transfer App Integration (Optional Advanced)** — Optionally configure custom URLs, Android Intents, or Manifest deep links to open your preferred transfer apps in one tap after scanning (with automatic account copy)
 - **Flexible Secure Sharing** — Copy plain-text transfer details (ideal for messaging groups), share/download QR images (including direct image download on shared links), or share AES-256-GCM end-to-end encrypted links with optional password and expiry
@@ -105,7 +105,7 @@ Completely free, open source, no sign-up required — account data is stored onl
 <summary><strong>How is this different from the Taiwan Pay app?</strong></summary>
 <br />
 
-Taiwan Pay is a payment app by FISC that handles purchases, transfers, and bill payments. OpenTWQR does something entirely different: it **generates personal transfer QR Codes** so others can send you money using their own banking app. It is not a payment app, processes no transactions, and requires no bank login.
+Taiwan Pay (TWMP) is a cross-bank payment app for purchases, transfers, and bill payments. OpenTWQR does something entirely different: it **generates personal transfer QR Codes** so others can send you money using their own banking or e-payment app. It is not a payment app, processes no transactions, and requires no bank login.
 </details>
 
 <details>
